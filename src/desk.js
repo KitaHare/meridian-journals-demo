@@ -1,0 +1,805 @@
+// 投审稿系统 · 单页演示状态，刷新即复原。只模拟角色视图，不承担鉴权。
+const roles = {
+  author: ['Author', 'PenLine'],
+  reviewer: ['Reviewer', 'ClipboardCheck'],
+  editor: ['Editor', 'FilePenLine'],
+  production: ['Production', 'BookOpen'],
+};
+const menus = {
+  author: [
+    ['', 'My manuscripts', 'Files'],
+    ['new', 'New submission', 'FilePlus2'],
+    ['billing', 'Billing & proofs', 'FileText'],
+  ],
+  reviewer: [
+    ['', 'Review tasks', 'ClipboardList'],
+    ['invitations', 'Invitations', 'Mail'],
+    ['completed', 'Completed', 'CircleCheck'],
+  ],
+  editor: [
+    ['', 'Manuscript queue', 'Files'],
+    ['process', 'Process manuscripts', 'ClipboardList'],
+    ['invitations', 'Reviewer invitations', 'Mail'],
+    ['board', 'Editorial board', 'BookOpen'],
+    ['decisions', 'Decisions', 'FileCheck2'],
+    ['pool', 'Reviewer pool', 'UsersRound'],
+  ],
+  production: [
+    ['', 'Production queue', 'Layers'],
+    ['history', 'Publication history', 'History'],
+    ['finance', 'Invoices & waivers', 'FileText'],
+  ],
+};
+// 作者可见意见样例：仅在决定正式签发并勾选释放后才出现在作者端。
+const sampleComments = [
+  'The methods are clearly described. Please report the uncertainty of the main measurements and explain how samples were selected.',
+  'The discussion would benefit from a comparison with recent work on similar systems. Figure 3 needs larger axis labels.',
+  'Please clarify whether the results hold across all sample batches and add the raw data to the supplementary material.',
+];
+const submissions = [
+  [
+    'JMS-2026-014',
+    1,
+    'Thermal management in porous ceramic structures',
+    'In review',
+    1,
+    '18 Dec 2026',
+    'Mina Chen',
+    '24 Nov 2026',
+  ],
+  [
+    'JMS-2026-017',
+    1,
+    'Additive manufacturing of graded metal lattices',
+    'Initial check',
+    0,
+    '14 Dec 2026',
+    'Marco Rossi',
+    '11 Dec 2026',
+  ],
+  [
+    'CF-2026-042',
+    0,
+    'Single-cell mapping of immune signaling pathways',
+    'In review',
+    2,
+    '16 Dec 2026',
+    'Nora Li',
+    '28 Nov 2026',
+  ],
+  [
+    'ND-2026-031',
+    2,
+    'Network dynamics during spatial navigation',
+    'Decision draft',
+    2,
+    '15 Dec 2026',
+    'James Park',
+    '12 Nov 2026',
+  ],
+  [
+    'JMS-2026-013',
+    1,
+    'Strain engineering in high-temperature alloys',
+    'In review',
+    1,
+    '21 Dec 2026',
+    'Rui Zhang',
+    '2 Dec 2026',
+  ],
+  [
+    'CF-2026-039',
+    0,
+    'Collective migration in epithelial cell layers',
+    'Decision draft',
+    3,
+    '19 Dec 2026',
+    'Eva Green',
+    '4 Nov 2026',
+  ],
+  [
+    'DSL-2026-022',
+    4,
+    'Graph representations for scientific discovery',
+    'Initial check',
+    0,
+    '16 Dec 2026',
+    'Leo Kim',
+    '10 Dec 2026',
+  ],
+  [
+    'CF-2026-036',
+    0,
+    'Signal relay between neighbouring epithelial cells',
+    'Withdrawal requested',
+    0,
+    '18 Dec 2026',
+    'Hannah Ortiz',
+    '20 Nov 2026',
+  ],
+].map(([id, j, title, status, reviews, due, authors, date], i) => ({
+  id,
+  j,
+  title,
+  status,
+  due,
+  authors,
+  date,
+  v: 1,
+  history: [{ time: date + ' 10:12:40', text: 'V1 submitted' }],
+  letters: [],
+  reviewers:
+    i === 0
+      ? [
+          {
+            name: 'Elena Carter',
+            org: 'Northfield University',
+            status: 'Submitted',
+            date: '9 Dec 2026',
+            publicNote: sampleComments[0],
+          },
+          {
+            name: 'Martin Keller',
+            org: 'Rhine Research Institute',
+            status: 'Accepted',
+            date: due,
+            reminders: [],
+          },
+          {
+            name: 'Priya Desai',
+            org: 'Eastbay University',
+            status: 'Cancelled',
+            date: '2 Dec 2026',
+            note: 'Cancelled automatically after two reviewers accepted',
+          },
+        ]
+      : Array.from({ length: reviews }, (_, n) => ({
+          name: ['Noah Stein', 'Alisha Kim', 'Ava Zhang'][n],
+          org: ['Westbridge University', 'Rhine Research Institute', 'Lakeview College'][n],
+          status: 'Submitted',
+          date: '8 Dec 2026',
+          publicNote: sampleComments[n],
+        })),
+}));
+submissions[4].reviewers.push({
+  name: 'Ava Zhang',
+  org: 'Lakeview College',
+  status: 'Extension requested',
+  date: '21 Dec 2026',
+  ext: { days: 7, reason: 'Travelling for fieldwork until 20 December.' },
+  reminders: [],
+});
+submissions[7].withdrawReason =
+  'The authors found an error in the cell-line records and will resubmit after repeating the experiments.';
+const mine = [
+  {
+    id: 'JMS-2026-011',
+    j: 1,
+    title: 'Interlayer bonding in ceramic membranes',
+    status: 'Revision required',
+    due: '22 Dec 2026',
+    v: 1,
+    date: '5 Nov 2026',
+    history: [
+      { time: '5 Nov 2026 09:41:12', text: 'V1 submitted' },
+      { time: '22 Nov 2026 16:05:30', text: 'Decision issued: Major revision' },
+    ],
+    letters: [
+      {
+        date: '22 Nov 2026',
+        type: 'Major revision',
+        text: 'Thank you for your submission. The reviewers found the topic relevant but asked for additional experiments and a clearer description of the bonding tests. Please submit your revision within 30 days with a point-by-point response.',
+        comments: [sampleComments[0], sampleComments[1]],
+      },
+    ],
+  },
+  { ...submissions[0] },
+  {
+    id: 'CF-2026-038',
+    j: 0,
+    title: 'RNA regulation during early cell differentiation',
+    status: 'Files requested',
+    v: 1,
+    due: '20 Dec 2026',
+    date: '8 Dec 2026',
+    request: 'Please attach your missing declaration of interests.',
+    history: [
+      { time: '8 Dec 2026 11:20:03', text: 'V1 submitted' },
+      { time: '9 Dec 2026 10:02:44', text: 'Returned at technical check: declaration of interests missing' },
+    ],
+    letters: [],
+  },
+];
+const tasks = [
+  {
+    id: 'ND-2026-028',
+    j: 2,
+    title: 'Learning rules in recurrent neural circuits',
+    authors: 'Eva Lin, Daniel Woods',
+    status: 'Accepted',
+    date: '20 Dec 2026',
+    org: 'Westbridge University',
+  },
+  {
+    id: 'CF-2026-044',
+    j: 0,
+    title: 'Imaging the mechanics of cellular adaptation',
+    authors: 'Marie Bell, Adam Chen',
+    status: 'Invited',
+    date: '23 Dec 2026',
+    reply: '16 Dec 2026',
+    org: 'Lakeside Institute',
+  },
+];
+// 审稿人候选库：由正式投稿自动整理的作者资料，按邮箱合并，同一作者累积多篇文章。
+const pool = [
+  [
+    'Elena Carter',
+    'Northfield University',
+    'Ceramics',
+    1,
+    'Grain growth in sintered oxide ceramics',
+    'ceramics, sintering, grain growth',
+    'JMS-2025-088',
+    '14 Mar 2025',
+  ],
+  [
+    'Martin Keller',
+    'Rhine Research Institute',
+    'Materials science',
+    1,
+    'Fatigue of additively manufactured lattices',
+    'lattices, fatigue, additive manufacturing',
+    'JMS-2025-102',
+    '2 May 2025',
+  ],
+  [
+    'Priya Desai',
+    'Eastbay University',
+    'Energy systems',
+    1,
+    'Thermal storage in phase-change composites',
+    'thermal storage, composites',
+    'JMS-2026-004',
+    '9 Jan 2026',
+  ],
+  [
+    'Aaron Walker',
+    'Westbridge University',
+    'Biophysics',
+    0,
+    'Force transmission in migrating cell sheets',
+    'cell mechanics, migration',
+    'CF-2025-071',
+    '18 Jun 2025',
+  ],
+  [
+    'Sophie Lee',
+    'Lakeview College',
+    'Neuroscience',
+    2,
+    'Theta rhythms in hippocampal replay',
+    'hippocampus, oscillations, memory',
+    'ND-2025-044',
+    '27 Aug 2025',
+  ],
+  [
+    'Paul Young',
+    'Ridgefield Institute',
+    'Data science',
+    4,
+    'Benchmarking graph neural networks for chemistry',
+    'graph learning, benchmarks',
+    'DSL-2026-003',
+    '15 Feb 2026',
+  ],
+  [
+    'Noah Stein',
+    'Westbridge University',
+    'Immunology',
+    0,
+    'Cytokine gradients in lymph node niches',
+    'immunology, signaling',
+    'CF-2026-012',
+    '3 Mar 2026',
+  ],
+].map(([name, org, field, j, title, keys, id, date], n) => ({
+  name,
+  org,
+  field,
+  email: name.toLowerCase().replace(' ', '.') + '@example.org',
+  phone: '+00 555 01' + String(n * 7 + 10).padStart(2, '0'),
+  papers: [{ id, j, title, keys, date }],
+}));
+pool[3].papers.push({
+  id: 'CF-2026-030',
+  j: 0,
+  title: 'Traction maps of collective cell migration',
+  keys: 'traction, migration',
+  date: '11 Sep 2026',
+});
+const production = [
+  {
+    id: 'JMS-2026-009',
+    j: 1,
+    title: 'Heat diffusion across thin-film interfaces',
+    authors: 'Lina Park, Jonas Weber',
+    aff: 'Institute for Materials Research, Northfield University',
+    type: 'Research article',
+    abstract:
+      'We examine how microstructure affects heat diffusion across thin-film interfaces. Time-resolved measurements reveal differences in transport behavior between ordered and disordered layers. The results suggest a route to tailoring heat flow through the control of interfacial structure.',
+    keys: 'heat diffusion, thin films, interfaces',
+    date: '12 Dec 2026',
+    ready: true,
+    checked: true,
+    pdfName: 'JMS-2026-009-final.pdf',
+  },
+  {
+    id: 'JMS-2026-002',
+    j: 1,
+    title: 'Thermal transport in layered ceramic composites',
+    published: true,
+    publicId: 1,
+    sync: { state: 'ok', at: '8 Dec 2026 10:30:12' },
+  },
+];
+let activeRole = 'editor',
+  selected = 0,
+  authorTab = '',
+  searchText = '',
+  queueJ = '',
+  queueStatus = '',
+  queueDate = '',
+  step = 0,
+  draft = null,
+  reviewIndex = 0,
+  prodIndex = 0,
+  previewArticle = null,
+  actingEIC = false;
+const closedReview = ['Declined', 'Cancelled', 'Closed', 'Withdrawn'];
+const reports = (s) =>
+  new Set(s.reviewers.filter((r) => r.status === 'Submitted').map((r) => r.email || r.name)).size;
+const need = (s) =>
+  Math.max(threshold(s), s.reviewers.filter((r) => !closedReview.includes(r.status)).length);
+function status(s) {
+  const color =
+    {
+      'Initial check': 'blue',
+      'In review': 'green',
+      'Under review': 'green',
+      'Revision required': 'amber',
+      'Revision received': 'blue',
+      'Decision draft': 'purple',
+      'Awaiting sign-off': 'purple',
+      'Files requested': 'amber',
+      Invited: 'amber',
+      Submitted: 'green',
+      Accepted: 'green',
+      Published: 'green',
+      Declined: 'red',
+      Rejected: 'red',
+      Retracted: 'red',
+      'Sync failed': 'red',
+      'Awaiting publication': 'amber',
+      'Extension requested': 'amber',
+      Corrected: 'blue',
+      Draft: '',
+      'Withdrawal requested': 'amber',
+    }[s] || '';
+  return `<span class="badge ${color}">${esc(s)}</span>`;
+}
+function rolePicker() {
+  return `<div class="pop-wrap role-picker">${btn('popover', `<span class="avatar">MC</span><span class="role-label">${roles[activeRole][0]} workspace</span>${down}`, 'role-button', 'aria-label="Switch workspace" aria-expanded="false"')}<div class="pop"><div class="muted small">Switch workspace</div>${Object.entries(
+    roles,
+  )
+    .map(([r, [t, i]]) =>
+      link(
+        'desk/' + r,
+        icon(i) + t + (activeRole === r ? icon('Check', 15) : ''),
+        r === activeRole ? 'on' : '',
+      ),
+    )
+    .join('')}</div></div>`;
+}
+function deskPage() {
+  const r = (activeRole = roles[route[1]] ? route[1] : 'editor'),
+    tab = route[2] || '';
+  const nav = (t, name, ic) =>
+    link(
+      'desk/' + r + (t ? '/' + t : ''),
+      icon(ic, 19) + name,
+      t === tab || (tab === 'review' && !t) || (tab === 'details' && !t) ? 'on' : '',
+    );
+  const guideSlug = r === 'author' ? 'instructions' : 'review';
+  const content =
+    mobile() &&
+    ((r === 'editor' && ['board', 'pool', 'decisions'].includes(tab)) || ['billing', 'finance'].includes(tab))
+      ? workTitle('Desktop workspace') + '<p class="callout">This action is available on desktop.</p>'
+      : tab === 'messages'
+        ? messages()
+        : r === 'editor'
+          ? editorPage(tab)
+          : r === 'reviewer'
+            ? reviewerPage(tab)
+            : r === 'production'
+              ? productionPage(tab)
+              : authorPage(tab);
+  return `<div class="desk">
+ <aside class="aside"><div class="desk-brand">${logo}<div><b>Meridian</b><span>Submission Center</span></div></div>
+ <div class="nav-group"><div class="nav-title">${roles[r][0]} workspace</div>${menus[r]
+   .filter((m) => !mobile() || !['board', 'pool', 'new', 'decisions', 'billing', 'finance'].includes(m[0]))
+   .map((m) => nav(...m))
+   .join('')}</div>
+ <div class="nav-group">${nav('messages', 'Messages', 'Inbox')}${btn('guidelines:' + guideSlug, icon('BookOpenText', 19) + ' Guidelines & policies', '')}${btn('help', icon('CircleHelp', 19) + ' Help center', '')}</div>
+ <div class="side-bottom">${link('', icon('Globe', 18) + ' Journal website ' + jump, '')}</div></aside>
+ <div class="desk-main"><header class="wtop between"><div class="flex">${btn('sidebar', icon('Menu', 22), 'iconbtn side-menu', 'aria-label="Menu"')}<span class="top-name">Meridian Scientific Press</span><span class="phone">MSP</span></div>
+ <div class="flex top-right">${r === 'editor' ? languageButton() : ''}${btn('guidelines:' + guideSlug, icon('CircleHelp', 20), 'iconbtn', 'aria-label="Guidelines and policies" title="Guidelines & policies"')}${link('desk/' + r + '/messages', icon('Bell', 20) + '<i></i>', 'bell iconbtn')}${rolePicker()}</div></header>
+ <main class="work">${content}</main></div></div>`;
+}
+function workTitle(title, actions = '', sub = '') {
+  return `<div class="between work-title"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="actions">${actions}</div></div>`;
+}
+function messages() {
+  const mail = logs.filter((l) => l.kind === 'email').slice(0, 6);
+  return (
+    workTitle('Messages') +
+    `<div class="panel stack">${{ author: ['Revision requested', 'Please upload a response letter with your revised manuscript.'], reviewer: ['Review invitation', 'A new review invitation is available in your workspace.'], editor: ['Review received', 'A reviewer submitted a report for JMS-2026-014.'], production: ['Ready for production', 'The final PDF for JMS-2026-009 is ready to check.'] }[activeRole].map((t, i) => (i ? '<p>' + t + '</p>' : '<h3>' + t + '</h3>')).join('')}${link('desk/' + activeRole + (activeRole === 'reviewer' ? '/invitations' : ''), 'Open workspace ' + arrow)}</div>${
+      activeRole === 'editor' && mail.length
+        ? `<div class="panel stack log-list"><h3>Recent notifications from this session</h3>${mail.map((l) => `<div class="between"><span>${esc(l.what)}<small class="muted"> · ${esc(l.who)}</small></span><small class="muted">${esc(l.time)}</small></div>`).join('')}<p class="muted small">Demo only · No emails are sent.</p></div>`
+        : ''
+    }`
+  );
+}
+function filterQueue(stage = queueStatus) {
+  return submissions
+    .map((s, i) => ({ ...s, i }))
+    .filter(
+      (s) =>
+        editorJournals.includes(s.j) &&
+        (!queueJ || s.j === +queueJ) &&
+        (!stage || s.status === stage) &&
+        (!queueDate || Date.parse(s.date) >= Date.parse(queueDate)) &&
+        [s.title, s.id, s.authors].join(' ').toLowerCase().includes(searchText.toLowerCase()),
+    );
+}
+function editorPage(tab) {
+  if (tab === 'process') return processPage();
+  if (tab === 'board') return boardPage();
+  if (tab === 'pool') return poolPage();
+  if (tab === 'invitations')
+    return (
+      workTitle(
+        'Reviewer invitations',
+        '',
+        'All invitations go out together. When two reviewers accept, the remaining pending invitations are cancelled; you can still invite more.',
+      ) +
+      `${filterBox('invitations')}<div class="panel stack searchable">${submissions.map((s, i) => (editorJournals.includes(s.j) && s.reviewers.length ? `<div class="between inv-row"><div class="grow"><p class="muted">${esc(s.id)} · ${reports(s)} of ${need(s)} reports</p><h3>${esc(s.title)}</h3><div class="row">${s.reviewers.map((r) => `<span class="small">${esc(r.name)} ${status(r.status)}</span>`).join('')}</div></div>${btn('select:' + i, 'Manage ' + arrow, 'btn outline sm')}</div>` : '')).join('') || '<p>No outstanding invitations.</p>'}</div>`
+    );
+  if (tab === 'decisions') {
+    const drafts = decisionList();
+    return (
+      workTitle('Decisions', '', 'Handling editors draft decisions. Signing follows each journal’s policy.') +
+      `${decisionTools()}<div class="seg" role="group" aria-label="Acting as">${btn('acting:0', 'Handling editor', actingEIC ? '' : 'on')}${btn('acting:1', 'Editor-in-chief · can sign', actingEIC ? 'on' : '')}</div><div class="panel stack searchable">${
+        drafts
+          .map(
+            ({ s, i }) =>
+              `<div class="between"><div class="grow"><p class="muted">${esc(s.id)} · ${reports(s)} reports · ${esc(s.choice || s.status)}${s.exception ? ' · exception requested' : ''}</p><h3>${esc(s.title)}</h3></div>${status(s.status)}<div class="actions desktop">${!isDraft(s) ? btn('details:' + i, 'View record', 'btn sm outline') : btn('decision:' + i, 'Edit draft', 'btn outline sm')}${btn('letter:' + i, 'Preview letter', 'btn outline sm')}${btn('issue:' + i, icon('BadgeCheck', 15) + ' Sign & issue', 'btn sm', maySign(s) && s.choice ? '' : 'disabled title="Switch to editor-in-chief to sign"')}</div></div>`,
+          )
+          .join('') || '<p>No drafts.</p>'
+      }</div>`
+    );
+  }
+  return (
+    workTitle(
+      'Manuscript queue',
+      btn('filters', icon('SlidersHorizontal', 16) + ' Filters' + (queueDate ? ' (1)' : ''), 'btn outline') +
+        btn('invite', icon('UserRoundPlus', 17) + ' Invite reviewers', 'btn desktop', 'id="invite-main"'),
+    ) +
+    `${queueShortcuts()}<div class="queue-filter"><label class="find">${icon('Search', 18)}<input id="queue-search" type="search" placeholder="Search by title, ID or author" aria-label="Search manuscripts" value="${esc(searchText)}"></label><select id="qj" aria-label="Filter by journal">${opt('', 'All journals', queueJ)}${jOpts(queueJ)}</select></div><div id="queue-content">${queueContent()}</div>`
+  );
+}
+function queueContent() {
+  const list = filterQueue();
+  if (list.length && !list.some((s) => s.i === selected)) selected = list[0].i;
+  const tabs = ['', 'Initial check', 'In review', 'Decision draft']
+    .map((s) =>
+      btn(
+        'qtab:' + s,
+        `${s || 'All manuscripts'} <span>${filterQueue(s).length}</span>`,
+        queueStatus === s ? 'on' : '',
+      ),
+    )
+    .join('');
+  return `<div class="tabs queue-tabs">${tabs}</div>${!list.length ? empty('No matching manuscripts', 'Try another title or journal.', btn('resetQ', 'Clear filters', 'btn outline')) : `<div class="queue-layout"><section class="qtable"><div class="qrow qhead"><span>Manuscript</span><span>Stage</span><span>Reviews</span><span>Deadline</span><span></span></div>${list.map((s) => `<button class="qrow ${selected === s.i ? 'picked' : ''}" data-act="select:${s.i}"><span class="qtitle"><small>${esc(s.id)}${s.v > 1 ? ' · V' + s.v : ''}</small><strong>${esc(s.title)}</strong></span><span>${status(s.status)}</span><span class="review-num">${reports(s)}<span> / ${need(s)}</span></span><span class="deadline">${s.due.replace(' 2026', '')}</span>${icon('ChevronRight', 16)}</button>`).join('')}</section>${reviewerPanel(submissions[selected])}</div>`}`;
+}
+function reviewerPanel(s) {
+  const n = reports(s),
+    total = need(s);
+  return `<aside class="reviewers panel" id="reviewers"><div class="between"><h2>Reviewer activity</h2>${btn('details:' + selected, icon('SquareArrowOutUpRight', 16), 'iconbtn', 'aria-label="Open manuscript"')}</div><div class="selected-ref">${esc(s.id)} · V${s.v}</div><h3>${esc(s.title)}</h3>
+ <div class="between muted small"><span>Reports received</span><strong>${n} of ${total}</strong></div><div class="meter"><span style="width:${Math.min(100, (100 * n) / total)}%"></span></div>
+ ${s.reviewers.map(personRow).join('') || '<p class="muted">No reviewers invited yet.</p>'}
+ <div class="stack">${canInvite(s) ? btn('invite', icon('UserRoundPlus', 16) + ' Invite reviewers', 'btn outline block desktop') : ''}${btn('details:' + selected, 'View manuscript ' + arrow, 'btn outline block desktop')}</div></aside>`;
+}
+// 每位专家独立追踪：邀请回复期限、审稿截止、提醒记录和编辑可随时点击的手动催审。
+function personRow(r, i) {
+  const line =
+    {
+      Invited: 'Reply by ' + r.date + ' · pending reply',
+      Accepted: 'Review due ' + r.date + ' · reminders at −7, −2 and due day',
+      'Extension requested': `Due ${r.date} · asked for ${r.ext?.days} more days: “${r.ext?.reason}”`,
+      Submitted: 'Report submitted ' + r.date,
+    }[r.status] ||
+    r.note ||
+    r.date;
+  const remind =
+    mobile() && r.status !== 'Accepted'
+      ? ''
+      : btn('remind:' + i, icon('Send', 14) + ' Send reminder', 'link');
+  const acts =
+    r.status === 'Invited'
+      ? [remind, btn('rcancel:' + i, 'Cancel invitation', 'link desktop')]
+      : r.status === 'Accepted'
+        ? [
+            remind,
+            btn('rextend:' + i, 'Extend deadline', 'link desktop'),
+            btn('rcancel:' + i, 'Replace', 'link desktop'),
+          ]
+        : r.status === 'Extension requested'
+          ? [
+              btn('rapprove:' + i, 'Approve extension', 'link desktop'),
+              btn('rdeny:' + i, 'Decline', 'link desktop'),
+              remind,
+            ]
+          : [];
+  const sent = r.reminders?.length ? `Reminded ${r.reminders.length}× · last ${r.reminders.at(-1)}` : '';
+  return `<div class="person"><div class="flex"><span class="avatar av${i % 3}">${esc(initials(r.name))}</span><div class="grow"><h4>${esc(r.name)}</h4><p>${esc(r.org)}</p></div>${status(r.status)}</div><p class="person-line">${esc(line)}</p>${sent ? `<p class="person-line">${icon('Clock3', 13)} ${esc(sent)}</p>` : ''}${acts.length ? `<div class="row person-acts">${acts.join('')}</div>` : ''}${r.status === 'Invited' ? `<div class="demo-reply desktop"><span>Demo: simulate reply</span>${btn('raccept:' + i, 'Accept', 'textbtn')}${btn('rdecline:' + i, 'Decline', 'textbtn')}</div>` : ''}</div>`;
+}
+function inviteReviewer() {
+  const s = submissions[selected];
+  if (!s || !canInvite(s)) return toast('Select an active manuscript first.');
+  openInvitation(s);
+}
+function editorDetail(i, decision = false) {
+  const s = submissions[i];
+  selected = i;
+  const n = countForDecision(s),
+    min = threshold(s),
+    submitted = s.reviewers.filter((r) => r.status === 'Submitted');
+  const head = `<div class="between"><b>${esc(s.id)} · V${s.v}</b>${status(s.status)}</div><h3>${esc(s.title)}</h3><p>${esc(s.authors)}<br>${esc(journals[s.j].name)}</p>`;
+  if (decision)
+    return modal(
+      'Decision draft',
+      `<div class="stack">${head}${roundPanel(s)}${s.authorNote ? '<div class="callout">Author response: ' + esc(s.authorNote.note) + '<br>' + esc(s.authorNote.files) + '</div>' : ''}<div class="callout">${n} submitted report${n === 1 ? '' : 's'}${n > reports(s) ? ' from prior round (minor revision)' : ''}. At least ${min} independent reports are required for acceptance.</div><form class="stack" data-form="decision"><label class="field">Decision<select name="choice">${['Request files', 'Minor revision', 'Major revision', 'Reject', 'Accept'].map((v) => `<option value="${v}" ${s.choice === v ? 'selected' : ''} ${v === 'Accept' && n < min && !s.exception ? 'disabled' : ''}>${v}</option>`).join('')}</select></label>${n < min ? `<label class="check"><input type="checkbox" name="exception" ${s.exception ? 'checked' : ''}>Request an exception to accept with fewer than ${min} reports (editor-in-chief approval, recorded)</label><div id="exception-reason" ${s.exception ? '' : 'hidden'}>${area('Reason for the exception', 'reason', s.reason || '', 'Explain why acceptance is justified')}</div>` : ''}${area('Letter to the author', 'letter', s.letter || '', 'Draft your decision letter…')}<fieldset class="stack release"><legend>Release reviewer comments to the author</legend>${submitted.map((r, k) => `<label class="check"><input type="checkbox" name="release" value="${k}" ${!s.release || s.release.includes(String(k)) ? 'checked' : ''}><span><b>Reviewer ${k + 1}</b> · comments to the author<br><small class="muted">${esc((r.publicNote || sampleComments[k % 3]).slice(0, 110))}…</small></span></label>`).join('') || '<p class="muted small">No submitted reports yet.</p>'}<p class="muted small">${icon('LockKeyhole', 14)} Reviewer names and confidential comments are never included.</p></fieldset><div class="actions end">${btn('letter:' + i, icon('Eye', 16) + ' Preview letter', 'btn outline')}<button class="btn">Save decision draft</button></div></form></div>`,
+    );
+  const latest = s.authorNote
+    ? `<div class="callout amber"><b>From the author · ${esc(s.authorNote.time)}</b><br>${esc(s.authorNote.note)}${s.authorNote.files ? '<br>' + icon('FileText', 14) + ' ' + esc(s.authorNote.files) : ''}</div>`
+    : '';
+  const block =
+    s.status === 'Withdrawal requested'
+      ? `<div class="callout amber"><b>Withdrawal requested by the author</b><br>${esc(s.withdrawReason || '')}</div><div class="actions desktop">${btn('withdrawOk:' + i, 'Confirm withdrawal', 'btn')}${btn('keep:' + i, 'Keep in process', 'btn outline')}</div>`
+      : s.status === 'Initial check' || s.status === 'Revision received'
+        ? `<div class="stack initial"><h4>${s.status === 'Initial check' ? 'Initial assessment' : 'Revision check'}</h4><p class="muted small">Return the manuscript for missing files, decline it without review, or send it to reviewers. Every action is logged.</p><div class="actions desktop">${btn('returnFiles:' + i, icon('Undo2', 16) + ' Return for files', 'btn outline')}${btn('deskReject:' + i, 'Decline without review', 'btn outline')}${btn('invite', icon('UserRoundPlus', 16) + ' Send for review')}</div></div>`
+        : !canInvite(s)
+          ? ''
+          : `<div class="actions desktop">${btn('invite', 'Invite reviewers', 'btn outline')}${btn('decision:' + i, 'Draft decision')}</div>`;
+  modal(
+    'Manuscript details',
+    `<div class="stack">${head}<div class="callout">${n} submitted report${n === 1 ? '' : 's'}${n > reports(s) ? ' from prior round (minor revision)' : ''}. At least ${min} independent reports are required for acceptance.</div>${latest}${block}${editorSections(s, i)}${historyList(s)}<p class="phone muted small">Initial checks, invitations and decisions are completed on desktop.</p></div>`,
+    true,
+  );
+}
+function historyList(s) {
+  return s.history?.length
+    ? `<details class="history"><summary>${icon('History', 15)} Activity log (${s.history.length})</summary><ul>${[
+        ...s.history,
+      ]
+        .reverse()
+        .map((h) => `<li><small class="muted">${esc(h.time)}</small><span>${esc(h.text)}</span></li>`)
+        .join('')}</ul></details>`
+    : '';
+}
+// 编辑只看授权期刊的候选人；管理端看全部。
+const editorJournals = [0, 1, 2, 4];
+const editorPool = (all = false) =>
+  pool.filter((p) => all || (!p.pending && p.papers.some((x) => editorJournals.includes(x.j))));
+function poolPage(all = false) {
+  const list = editorPool(all);
+  const L = all ? lang : (a, b) => b;
+  return (
+    (all
+      ? `<h2 class="admin-sub">${L('审稿人候选库', 'Reviewer pool')}</h2>`
+      : workTitle(
+          'Reviewer pool',
+          btn('csv:' + (all ? 1 : 0), icon('Download', 16) + ' Export CSV', 'btn outline desktop'),
+          `Built automatically from submitted manuscripts and merged by email. Showing candidates from your journals: ${editorJournals.map((j) => journals[j].code).join(', ')}.`,
+        )) +
+    `<div class="panel stack"><div class="between pool-tools"><label class="find grow">${icon('Search')}<input id="pool" placeholder="${L('按姓名、单位、邮箱、期刊、方向、题名或关键词查找', 'Name, institution, email, journal, research area, title or keyword')}"></label>${all ? btn('csv:1', icon('Download', 16) + L(' 导出 CSV', ' Export CSV'), 'btn outline') : ''}</div>${list
+      .map(
+        (c) =>
+          `<button class="between candidate" data-act="person:${pool.indexOf(c)}"><div class="grow"><h3>${esc(c.name)}${c.pending ? ' · ' + L('待授权', 'Pending approval') : ''}</h3><p class="muted">${esc(c.org)} · ${esc(c.field)}</p><span hidden>${esc(
+            c.email +
+              ' ' +
+              allowedPapers(c, all)
+                .map((x) => x.title + ' ' + x.keys + ' ' + journals[x.j].name)
+                .join(' '),
+          )}</span></div><span class="muted small">${allowedPapers(c, all).length} ${L('篇文章', allowedPapers(c, all).length === 1 ? 'article' : 'articles')}</span>${icon('ChevronRight', 16)}</button>`,
+      )
+      .join(
+        '',
+      )}<p class="muted small">${L('候选库仅供内部使用；入库不代表已成为审稿人，仍需编辑邀请、本人接受。', 'Internal use only. Being in the pool does not make someone a reviewer; invitations are sent from a manuscript.')}</p></div>`
+  );
+}
+function authorPage(tab) {
+  if (tab === 'billing') return billingPage(false);
+  if (tab === 'new') return submissionForm();
+  const items = mine.filter((s) => !authorTab || s.status === authorTab);
+  const top = mine[0];
+  return (
+    workTitle(
+      'My manuscripts',
+      btn('contact', icon('Mail', 16) + ' Contact editor', 'btn outline desktop') +
+        link('desk/author/new', icon('Plus') + ' New submission', 'btn desktop'),
+    ) +
+    `<section class="focus-box panel"><div>${status(top.status)}<h2>${esc(top.title)}</h2><p class="muted">${top.id} · ${esc(journals[top.j].name)}</p></div><div><div class="milestones">${['Submitted', 'In review', top.status].map((t, i) => `<span>${icon(i < 2 ? 'CircleCheck' : 'CircleDot', 20)}${t}</span>`).join('')}</div><div class="between"><span class="muted">${top.status === 'Revision required' ? 'Due ' + top.due : 'Version ' + top.v}</span>${btn('mine:0', 'View details ' + arrow, 'btn sm')}</div></div></section>
+ <div class="tabs queue-tabs">${['', 'In review', 'Revision required', 'Files requested', 'Accepted', 'Published'].map((t) => btn('authorTab:' + t, t || 'All manuscripts', t === authorTab ? 'on' : '')).join('')}</div><div class="paper-list">${draft && !authorTab ? `<div class="between"><div><small>Draft</small><h3>${esc(draft.title || 'Untitled manuscript')}</h3></div>${link('desk/author/new', 'Continue draft ' + arrow, 'btn sm outline')}</div>` : ''}${items.map((s) => `<div class="between"><div class="grow"><small>${esc(s.id)} · V${s.v} · ${esc(journals[s.j].name)}</small><h3>${esc(s.title)}</h3></div>${status(s.status)}${billingLink(s)}${btn('mine:' + mine.indexOf(s), 'View details ' + icon('ChevronRight', 16), 'link')}</div>`).join('') || empty('No manuscripts in this stage')}</div>`
+  );
+}
+// 作者只看到已签发的决定和编辑释放的意见，看不到审稿人身份与保密意见。
+function myDetail(i) {
+  const s = mine[i],
+    files = s.status === 'Files requested',
+    revision = s.status === 'Revision required',
+    canWithdraw = !['Withdrawn', 'Withdrawal requested', 'Rejected', 'Published'].includes(s.status);
+  const letters = (s.letters || [])
+    .map(
+      (l) =>
+        `<details class="letter" open><summary><b>${esc(l.type)}</b> · issued ${esc(l.date)}</summary><p>${esc(l.text)}</p>${l.comments.map((c, k) => `<div class="comment"><small>Reviewer ${k + 1} · comments to the author</small><p>${esc(c)}</p></div>`).join('')}</details>`,
+    )
+    .join('');
+  const form = files
+    ? `<form data-form="supplement" data-index="${i}" class="stack">${area('Note to the editor', 'note', '', '', 'required')}${input('Attachment (one file)', 'file', '', '', 'type="file" accept=".pdf,.docx" required')}<button class="btn">Submit file</button></form>`
+    : revision
+      ? mobile()
+        ? '<p class="callout">Open the desktop workspace to submit a revision. Files requested by the editor can be sent from your phone.</p>'
+        : `<form data-form="supplement" data-index="${i}" class="stack"><h4>Submit revision · V${s.v + 1}</h4>${input('Clean manuscript', 'clean', '', '', 'type="file" accept=".pdf,.docx" required')}${input('Manuscript with tracked changes', 'tracked', '', '', 'type="file" accept=".pdf,.docx" required')}${input('Point-by-point response to reviewers', 'response', '', '', 'type="file" accept=".pdf,.docx" required')}${graphicFields()}${area('Note to the editor', 'note', '', 'Summarize the main changes')}<p class="muted small">V${s.v} and its reviews are kept. All three files are required.</p><button class="btn">Submit revision</button></form>`
+      : '';
+  modal(
+    s.id + ' · V' + s.v,
+    `<div class="stack"><div class="between">${status(s.status)}${s.time ? `<small class="muted">Submitted ${esc(s.time)}</small>` : ''}</div><h3>${esc(s.title)}</h3><p>${esc(journals[s.j].name)} · Submitted ${s.date}</p>${files || revision ? `<div class="callout">${esc(s.request || (files ? 'Please attach the requested file.' : 'Please address the reviewer comments and include a response to the reviewers.'))} Due ${s.due}.</div>` : s.status === 'Withdrawal requested' ? '<div class="callout amber">Your withdrawal request is with the editorial office.</div>' : authorState(s)}${authorSchedule(s)}${form}${letters ? `<h4>Decision letters</h4>${letters}` : ''}${historyList({ ...s, history: s.authorHistory || [] })}${billingLink(s)}<div class="actions">${btn('contact:' + i, 'Contact editor', 'link')}${s.time ? btn('receipt:' + i, icon('FileDown', 16) + ' Submission receipt', 'btn outline sm') : ''}${canWithdraw && !mobile() ? btn('withdraw:' + i, 'Request withdrawal', 'textbtn danger-text') : ''}</div></div>`,
+  );
+}
+function newDraft(j = null) {
+  draft = {
+    j: j ?? '',
+    locked: j != null,
+    type: 'Research article',
+    people: [{ ...authorMe }],
+    corr: 0,
+    title: '',
+    abstract: '',
+    keys: '',
+    files: {},
+    decl: [],
+  };
+  step = 0;
+}
+const declarations = [
+  [
+    'original',
+    'All authors approve this submission, and the work is original and not under consideration elsewhere.',
+  ],
+  ['interests', 'All competing interests have been disclosed.'],
+  ['ethics', 'Ethics approval and consent are reported where required.'],
+  ['data', 'A data availability statement is included.'],
+];
+function submissionForm() {
+  if (mobile())
+    return (
+      workTitle('New submission') +
+      '<div class="callout">Use a desktop browser to start a submission. You can track progress and provide requested files on your phone.</div>'
+    );
+  if (!draft) newDraft();
+  const d = draft,
+    j = journals[d.j];
+  const file = (key, title, accept, req) =>
+    `<label class="field">${title}<input type="file" name="${key}" accept="${accept}" ${req && !d.files[key] ? 'required' : ''}>${d.files[key] ? `<small>${esc(d.files[key].name)} selected</small>` : ''}</label>`;
+  const steps = ['Journal & type', 'Manuscript', 'Authors', 'Files', 'Declarations', 'Review & submit'];
+  const types = articleTypes(d.j);
+  const people = d.people
+    .map(
+      (p, k) =>
+        `<div class="author-row"><div class="between"><b>Author ${k + 1}</b><div class="flex">${btn('mvAuthor:' + k + ':-1', icon('ArrowUp', 15), 'iconbtn', k ? 'aria-label="Move up"' : 'disabled aria-label="Move up"')}${btn('mvAuthor:' + k + ':1', icon('ArrowDown', 15), 'iconbtn', k < d.people.length - 1 ? 'aria-label="Move down"' : 'disabled aria-label="Move down"')}${btn('rmAuthor:' + k, icon('Trash2', 15), 'iconbtn', d.people.length > 1 ? 'aria-label="Remove author"' : 'disabled aria-label="Remove author"')}</div></div><div class="two">${input('Full name', 'pn', p.name, '', 'required')}${input('Email', 'pe', p.email, 'name@institution.org', 'type="email" required') + input('Telephone', 'phone', p.phone, 'Include country code', 'type="tel" required')}${input('Affiliation', 'pa', p.aff, '', 'required')}${input('ORCID (optional)', 'po', p.orcid, '0000-0000-0000-0000')}</div><label class="check"><input type="radio" name="corr" value="${k}" ${+d.corr === k ? 'checked' : ''}>Corresponding author</label><div class="corr-address" ${+d.corr === k ? '' : 'hidden'}>${input('Correspondence address', 'address', p.address, 'Street, city, postal code, country', +d.corr === k ? 'required' : '')}</div></div>`,
+    )
+    .join('');
+  const panels = [
+    `<label class="field">Journal<select required name="j" ${d.locked ? 'disabled' : ''}><option value="">Select a journal</option>${jOpts(d.j, true)}</select></label>${d.locked ? `<p class="muted">${icon('LockKeyhole', 15)} &nbsp;Selected on the journal website</p>` : ''}<label class="field">Article type<select name="type">${types.map((t) => opt(t, t, d.type)).join('')}</select></label>`,
+    input('Manuscript title', 'title', d.title, 'Enter your full title', 'required') +
+      area('Abstract (up to 350 words)', 'abstract', d.abstract, 'Summarize your work', 'required') +
+      input('Keywords (3–6)', 'keys', d.keys, 'Separate keywords with commas', 'required') +
+      preferences(d),
+    people +
+      btn('addAuthor', icon('Plus', 16) + ' Add author', 'btn outline sm') +
+      input('Funder and grant number (if applicable)', 'fund', d.fund),
+    file('main', 'Main manuscript · PDF or DOCX', '.pdf,.docx', true) +
+      file('review', 'Review copy · PDF · without author information', '.pdf', true) +
+      '<p class="muted">Omit names and affiliations from this file. In single-anonymous review, the journal still shows the author list separately.</p>' +
+      file('titlePage', 'Separate title page (optional)', '.pdf,.docx', false) +
+      file('ethicsFile', 'Ethics approval or declaration (if applicable)', '.pdf,.docx', false) +
+      graphicFields(d) +
+      file('cover', 'Cover letter (recommended)', '.pdf,.docx', false) +
+      file('extra', 'Supplementary material (optional)', '.pdf,.docx,.zip', false),
+    `<h3>${esc(d.title)}</h3><p>${esc(d.people.map((p) => p.name).join(', '))} · ${esc(j?.name)}</p><p class="muted">${Object.values(
+      d.files,
+    )
+      .map((f) => esc(f.name))
+      .join(
+        ' · ',
+      )}</p><div class="two">${input('Ethics approval number (if applicable)', 'ethicsNo', d.ethicsNo, 'e.g. IRB-2026-041')}${input('Trial registration number (if applicable)', 'trialNo', d.trialNo, 'e.g. NCT01234567')}</div><label class="field">Use of generative AI<select name="ai" required>${opt('', 'Select an option', d.ai)}${['No generative AI was used', 'Used for language editing only', 'Used for analysis or content (described in Methods)'].map((v) => opt(v, v, d.ai)).join('')}</select></label>${declarations.map(([k, t]) => `<label class="check"><input type="checkbox" name="decl" value="${k}" ${cfg(d.j).decl.includes(k) ? 'required' : ''} ${d.decl.includes(k) ? 'checked' : ''}>${t}</label>`).join('')}`,
+  ];
+  panels.push(submissionReview(d));
+  return (
+    workTitle('New submission', btn('draft', 'Save draft', 'btn outline')) +
+    `<div class="stepper">${steps.map((t, i) => `<span class="${i <= step ? 'done' : ''}"><b>${i < step ? icon('Check', 15) : i + 1}</b>${t}</span>`).join('')}</div><div class="write-wrap"><form class="panel stack write" data-form="submission"><h2>${steps[step]}</h2>${panels[step]}<div class="between">${step ? btn('prev', 'Back', 'btn outline') : link('desk/author', 'Cancel', 'link')}<button class="btn">${step === 5 ? 'Submit manuscript' : 'Continue ' + arrow}</button></div></form>${step === 5 ? '<aside class="panel"><h3>Before submitting</h3><p class="muted">Check each section and the review PDF. Your files stay in this tab.</p></aside>' : stepTips(step, d)}</div>`
+  );
+}
+function captureDraft() {
+  const form = $('[data-form="submission"]');
+  if (!form || !draft) return;
+  const fd = new FormData(form);
+  if (fd.has('pn')) {
+    const e = fd.getAll('pe'),
+      a = fd.getAll('pa'),
+      o = fd.getAll('po');
+    draft.people = fd
+      .getAll('pn')
+      .map((name, k) => ({
+        name,
+        email: e[k],
+        aff: a[k],
+        orcid: o[k],
+        phone: fd.getAll('phone')[k],
+        address: fd.getAll('address')[k],
+      }));
+    if (fd.has('corr')) draft.corr = +fd.get('corr');
+  }
+  for (const k of ['figures', 'tables']) {
+    const files = fd.getAll(k).filter((x) => x.size);
+    if (files.length) draft[k] = files;
+  }
+  if ($('[name=decl]', form)) draft.decl = fd.getAll('decl');
+  for (const [k, v] of fd) {
+    if (['pn', 'pe', 'pa', 'po', 'phone', 'address', 'corr', 'decl', 'figures', 'tables'].includes(k))
+      continue;
+    if (v instanceof File) {
+      if (v.size) draft.files[k] = v;
+    } else draft[k] = k === 'j' && v !== '' ? +v : v;
+  }
+}
+function reviewerPage(tab) {
+  const t = tasks[reviewIndex];
+  if (tab === 'review' && t.status === 'Accepted')
+    return (
+      workTitle('Submit your review') +
+      `<div class="review-form"><aside class="panel stack"><small>${esc(t.id)} · V${t.v || 1}</small><h2>${esc(t.title)}</h2><p class="muted">${esc(journals[t.j].name)}</p><p>${esc(t.authors)}<br><small>${esc(t.org)}</small></p><p class="muted">${icon('CalendarDays', 16)} Due ${t.date}</p>${t.ext ? `<p class="callout amber">Extension of ${t.ext.days} days requested · awaiting the editor.</p>` : ''}${reviewDownloads(t)}<div class="row">${t.ext || !extensionLimit(t) ? '' : btn('askExt', icon('Clock3', 15) + ' Request extension', 'link')}${btn('rwithdraw', 'Withdraw from this review', 'link danger-text')}</div><p class="muted small">Reminders: 7 days before, 2 days before and on the due date. Single-anonymous: authors do not see your name.</p></aside><form class="panel stack" data-form="review">${structuredReview(t)}<label class="field">Recommendation<select name="recommendation" required>${['Minor revision', 'Major revision', 'Accept', 'Reject'].map((v) => opt(v, v, t.recommendation)).join('')}</select></label>${area('Comments to the author', 'publicNote', t.publicNote, 'Give specific, constructive feedback…', 'required')}${area('Confidential comments to the editor', 'privateNote', t.privateNote, 'Visible only to the editorial team')}<div class="desktop">${t.attachment?.size ? '<p>Saved: ' + esc(t.attachment.name) + '</p>' : ''}${input('Attachment (optional)', 'attachment', '', '', 'type="file" accept=".pdf,.docx"')}</div><p class="phone muted small">Annotated files can be uploaded on desktop. Drafts stay in this tab only.</p><div class="actions end">${btn('reviewDraft', 'Save draft', 'btn outline')}<button class="btn">Submit review</button></div></form></div>`
+    );
+  const list = tasks.filter((t) =>
+    tab === 'invitations'
+      ? t.status === 'Invited'
+      : tab === 'completed'
+        ? ['Submitted', 'Declined', 'Withdrawn', 'Cancelled'].includes(t.status)
+        : ['Accepted', 'Invited'].includes(t.status),
+  );
+  return (
+    workTitle(
+      tab === 'invitations' ? 'Invitations' : tab === 'completed' ? 'Completed reviews' : 'Review tasks',
+    ) +
+    `<div class="paper-list">${
+      list
+        .map((t) => {
+          const i = tasks.indexOf(t);
+          return `<div class="between"><div class="grow"><small>${esc(t.id)} · ${esc(journals[t.j].name)}${t.person ? ' · ' + esc(t.person) : ''}</small><h3>${esc(t.title)}</h3><p class="muted">${esc(t.authors)} · ${esc(t.org)}</p>${t.status === 'Invited' ? `<p class="muted small">${icon('Clock3', 13)} Please reply by ${esc(t.reply)} · review due ${t.date}</p>` : t.status === 'Accepted' ? `<p class="muted small">${icon('CalendarDays', 13)} Review due ${t.date}</p>` : ''}</div>${status(t.status)}<div class="actions">${t.status === 'Invited' ? btn('decline:' + i, 'Decline', 'btn outline sm') + btn('accept:' + i, 'Accept', 'btn sm') : t.status === 'Accepted' ? btn('review:' + i, 'Write review ' + arrow, 'btn sm') : ''}</div></div>`;
+        })
+        .join('') || empty('No tasks to show')
+    }</div>`
+  );
+}

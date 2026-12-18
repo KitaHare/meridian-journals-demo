@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#073e34" />
+    <title>Meridian Scientific Press</title>
+    <link rel="stylesheet" href="src/tokens.css" />
+    <link rel="stylesheet" href="src/base.css" />
+    <link rel="stylesheet" href="src/site.css" />
+    <link rel="stylesheet" href="src/desk.css" />
+    <link rel="stylesheet" href="src/more.css" />
+    <link rel="stylesheet" href="src/release.css" />
+  </head>
+  <body>
+    <template id="guide-content"
+      ><section lang="zh-CN" class="guide">
+        <p>
+          将 HTML 文件保存到电脑，用 Chrome 或 Edge
+          打开。无需安装或登录。网页顶部的「设计规范」和「使用说明」可随时打开。
+        </p>
+        <h2>设计规范</h2>
+        <ul>
+          <li>
+            <strong>配色</strong>：墨绿 <code>#075747</code> 用于主要按钮，深松绿
+            <code>#0C332E</code> 用于侧栏，浅薄荷 <code>#E8F3EE</code> 用于选中区域。点击色块可复制色值。
+          </li>
+          <li>
+            <strong>字体与字号</strong>：官网标题使用 Newsreader，正文和工作台使用 Inter。桌面端正文为 16
+            px，表格为 14 px，日期和状态为 12 px。完整字号、行高和字重见「02 字体与层级」。
+          </li>
+          <li>
+            <strong>圆角与间距</strong>：标签、按钮、面板、弹窗的圆角分别为 4、6、10、14 px。间距以 4 px
+            为基准。
+          </li>
+          <li>
+            <strong>首页布局</strong>：在「04 首页布局对比」中打开任一方案。A 兼顾搜索和浏览，B
+            突出期刊封面，C 优先展示最新文章。用底部左右箭头切换，点 <strong>×</strong> 返回设计规范。
+          </li>
+        </ul>
+        <h2>页面入口</h2>
+        <p>设计规范页顶部有四个入口：</p>
+        <ol>
+          <li>
+            <strong>期刊官网</strong>：搜索 <code>thermal</code> 可查看示例文章和 PDF。顶部
+            <strong>For authors</strong> 是独立栏目，含投稿须知、格式要求和费用；评审流程与伦理政策位于 About
+            → Policies。进入期刊主页后点
+            <strong>Submit manuscript</strong
+            >，先模拟登录（示例邮箱和至少八位测试密码），登录后仍锁定当前期刊。
+          </li>
+          <li>
+            <strong>投审稿工作台</strong>：点击稿件行可查看审稿进度。点右上角
+            <strong>Editor workspace</strong
+            >，可切换作者（Author）、审稿人（Reviewer）、编辑（Editor）和出版人员（Production）。顶栏问号和侧栏「Guidelines
+            &amp; policies」打开同一份须知。
+          </li>
+          <li>
+            <strong>期刊管理</strong>：点击右上角
+            <strong>English / 中文</strong>
+            切换语言。分为期刊、网站内容、投稿与评审设置、人员与角色、邮件与日志、审稿人候选库、提醒日历和配置快照。
+          </li>
+          <li>
+            <strong>移动端</strong
+            >：顶部「移动端」以手机框展示官网读者端（全功能）和投审稿系统手机端（作者补件、专家评审、编辑催审、出版查看）。每个框都可操作。
+          </li>
+        </ol>
+        <h2>建议走一遍</h2>
+        <ul>
+          <li>
+            <strong>编辑</strong>：选中新稿 → 详情里可退回补件、草拟初审拒稿或送审 → 勾选多位专家一次性邀请 →
+            用「Demo: simulate
+            reply」模拟两人接受，其余邀请自动取消。可随时手动催审，一分钟内重复点击不会重复发送。
+          </li>
+          <li>
+            <strong>决定</strong>：Decisions 页面中，默认由责任编辑草拟；切换到 Editor-in-chief
+            才能签发。决定信预览不含专家身份和保密意见。录用后稿件自动进入出版队列。
+          </li>
+          <li>
+            <strong>出版</strong>：勾选「Demo: simulate a website sync failure」可演示同步失败与
+            Retry；发布后在历史中可归卷期、更正（生成新版本）或撤回。
+          </li>
+        </ul>
+        <h2>本版新增</h2>
+        <p>
+          编辑工作台的 Process manuscripts 集中展示稿件、审稿、账单、校样及出版进度。点稿号查看详情。可从
+          Editorial board 邀请编委，也能手动邀请外部专家。顶部可切换中英文。
+        </p>
+        <p>
+          在作者工作台打开已录用的
+          JMS-2026-009，可演示账单、减免、付款及校样。出版工作台可预览并模拟发布。支付与出版默认分开，期刊管理中可设置是否要求先结清账单。演示不收款、不发邮件，请勿使用真实密码或银行卡信息。
+        </p>
+        <h2>演示数据</h2>
+        <p>
+          期刊、论文、人物和封面均为示例。投稿、催审及发布仅在当前标签页模拟，不会发邮件或对外发布。刷新页面会重置演示数据。上传文件时请使用测试材料。
+        </p>
+      </section></template
+    >
+    <div id="app"></div>
+    <dialog id="dialog"></dialog>
+    <div id="notice" role="status"></div>
+    <script src="src/icons.js"></script>
+    <script src="src/data.js"></script>
+    <script src="src/site.js"></script>
+    <script src="src/desk.js"></script>
+    <script src="src/extra.js"></script>
+    <script src="src/policy.js"></script>
+    <script src="src/more.js"></script>
+    <script src="src/mobile.js"></script>
+    <script src="src/pages.js"></script>
+    <script src="src/workflow.js"></script>
+    <script src="src/billing.js"></script>
+    <script src="src/schedule.js"></script>
+    <script src="src/actions.js"></script>
+    <script src="src/app.js"></script>
+  </body>
+</html>

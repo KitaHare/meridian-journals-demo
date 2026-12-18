@@ -1,0 +1,13 @@
+# Locally generated single-file demo builds
+/MSP-Prototype.html
+/MSP-Review.html
+/*.zip
+/node_modules/
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local source image; the interface uses assets/seal.png
+/assets/logo.jpg

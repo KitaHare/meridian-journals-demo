@@ -1,0 +1,70 @@
+/* Meridian Scientific Press · 共享设计变量，官网与工作台使用同一套令牌 */
+@font-face {
+  font-family: Inter;
+  src: url(../assets/inter.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Newsreader;
+  src: url(../assets/newsreader.woff2) format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Newsreader;
+  src: url(../assets/newsreader-i.woff2) format('woff2');
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+:root {
+  --green: #075747;
+  --hover: #064437;
+  --forest: #0c332e;
+  --mint: #e8f3ee;
+  --blue: #21496d;
+  --teal: #2e636b;
+  --ink: #162f2b;
+  --text: #243936;
+  --muted: #5d706c;
+  --line: #dce5e1;
+  --paper: #ffffff;
+  --canvas: #f5f8f7;
+  --ok: #18744d;
+  --warn: #93570d;
+  --error: #b13e3f;
+  --info: #315f94;
+  --serif: Newsreader, Georgia, 'Times New Roman', serif;
+  --sans: Inter, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --display: clamp(60px, 5.2vw, 80px);
+  --h1: 48px;
+  --h2: 32px;
+  --h3: 22px;
+  --lead: 18px;
+  --body: 16px;
+  --ui: 14px;
+  --caption: 12px;
+  --r-sm: 4px;
+  --r-control: 6px;
+  --r-panel: 10px;
+  --r-dialog: 14px;
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 20px;
+  --gap-6: 24px;
+  --gap-8: 32px;
+  --gap-10: 40px;
+  --gap-12: 48px;
+  --shadow: 0 8px 32px #0c332e12, 0 1px 3px #0c332e0d;
+}
+@media (max-width: 760px) {
+  :root {
+    --display: 46px;
+    --h1: 36px;
+    --h2: 28px;
+    --h3: 21px;
+  }
+}
