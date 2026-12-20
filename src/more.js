@@ -40,6 +40,7 @@ const settingDefaults = {
   min: 2,
   signer: 'Editor-in-chief',
   decl: ['original', 'interests', 'ethics', 'data'],
+  specials: '',
 };
 const settings = {};
 const cfg = (j) =>
@@ -52,6 +53,17 @@ const articleTypes = (j) =>
     .types.split(',')
     .map((t) => t.trim())
     .filter(Boolean);
+// 当前征稿中的专刊（按刊在「投稿与评审设置」维护，逗号分隔）。
+const specialIssues = (j) =>
+  j === '' || j == null
+    ? []
+    : String(cfg(j).specials || '')
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+cfg(1).specials = 'Thermal Materials 2027, Architected Metals';
+cfg(0).specials = 'Cell Mechanics';
+cfg(2).specials = 'Navigation and Memory';
 
 // —— 邮件、同步与操作日志（管理端「邮件与日志」读取） ——
 const logs = [
@@ -111,6 +123,11 @@ function authorSubmit() {
   const d = draft,
     j = journals[d.j];
   if (!j?.open || !j.live) return toast('This journal is not accepting submissions.');
+  if (step === 0) {
+    if (!sources.includes(d.source)) return toast('Choose how this manuscript came to the journal.');
+    if (d.source === 'Special issue call for papers' && !d.special) return toast('Choose the special issue.');
+    if (d.special && !specialIssues(d.j).includes(d.special)) return toast('This special issue is not open for this journal.');
+  }
   if (step === 1) {
     if ([d.suggested, d.excluded].some((s) => s?.split(/\n/).filter((v) => v.trim()).length > 2))
       return toast('List up to two people per group.');
@@ -160,23 +177,27 @@ function authorSubmit() {
       letters: [],
       files: Object.values(d.files).map((f) => f.name),
       type: d.type,
+      source: d.source || 'Direct submission',
+      special: d.special || '',
       abstract: d.abstract,
       keys: d.keys,
     };
   mine.splice(1, 0, m);
-  submissions.unshift({ ...m, reviewers: [], due: fmt(workDays(1)), handler: accounts[1].name });
-  // 正式投稿后整理作者资料：按邮箱合并，同一作者追加文章，不覆盖历史。
+  submissions.unshift({ ...m, reviewers: [], due: fmt(workDays(1)), handler: defaultHandler(j.id) });
+  // 首次正式投稿后作者进入候选库（入库不等于审稿人）：按邮箱合并，同一作者追加文章与研究方向，不覆盖历史。
   for (const p of d.people) {
     const paper = { id, j: j.id, title: d.title, keys: d.keys, date: today() },
-      found = p.email && pool.find((x) => x.email.toLowerCase() === p.email.toLowerCase());
+      area = (p.field || '').trim(),
+      found = p.email && pool.find((x) => normEmail(x.email) === normEmail(p.email));
     if (found) {
       found.papers.push(paper);
       found.phone = p.phone || found.phone;
+      if (area && !found.field.toLowerCase().includes(area.toLowerCase())) found.field = [found.field, area].filter(Boolean).join('; ');
     } else if (p.email)
       pool.push({
         name: p.name,
         org: p.aff,
-        field: j.subject,
+        field: area,
         email: p.email,
         phone: p.phone || 'Not provided',
         pending: cfg(j.id).poolMode === 'approval',
@@ -273,7 +294,7 @@ function remindReviewer(i) {
 // 两位专家接受后，其余待回复邀请自动取消；编辑仍可继续补邀。
 function autoCancel(s) {
   const yes = s.reviewers.filter((r) =>
-    ['Accepted', 'Submitted', 'Extension requested'].includes(r.status),
+    ['Accepted', 'Submitted', 'Extension requested', 'Reopened'].includes(r.status),
   ).length;
   const open = s.reviewers.filter((r) => r.status === 'Invited');
   if (yes >= 2 && open.length) {
@@ -316,6 +337,8 @@ function reviewerAction(op, i) {
     );
   if (op === 'raccept') {
     set({ status: 'Accepted', date: actualDeadline(s, r) }, r.name + ' accepted the invitation');
+    // 首次接受邀请：该邮箱账号增加审稿人身份。
+    if (grantReviewer(r.email, r.name)) toast('Reviewer role enabled for ' + r.email);
     autoCancel(s);
   }
   refreshQ();
@@ -502,16 +525,16 @@ function personModal(i) {
     papers = p.papers.filter((x) => all || editorJournals.includes(x.j));
   modal(
     esc(p.name),
-    `<div class="stack"><p>${esc(p.org)} · ${esc(p.field)}</p><div class="two contact"><div><small class="muted">${L('邮箱', 'Email')}</small><p>${esc(p.email)}</p></div><div><small class="muted">${L('电话', 'Phone')}</small><p>${esc(p.phone)}</p></div></div><h4>${L('历次投稿', 'Submitted articles')} (${papers.length})</h4><div class="paper-mini">${papers.map((x) => `<div><small>${esc(x.id)} · ${esc(journals[x.j].name)} · ${esc(x.date)}</small><b>${esc(x.title)}</b><span class="muted small">${esc(x.keys)}</span></div>`).join('')}</div><p class="muted small">${L('仅供内部使用，电话与邮箱不公开。当前稿件的作者不能评审自己的论文。', 'Internal use only; contact details are never public. Authors of a manuscript cannot be invited to review it.')}</p></div>`,
+    `<div class="stack"><p>${esc(p.org)}</p><p><small class="muted">${L('研究方向', 'Research area')}</small><br>${p.field ? esc(p.field) : `<span class="muted">${L('作者未填写', 'Not provided by the author')}</span>`}</p><p><span class="badge ${hasReviewer(p.email) ? 'green' : ''}">${hasReviewer(p.email) ? L('审稿人 · 已接受过邀请', 'Reviewer · has accepted an invitation') : L('候选人 · 尚未接受邀请', 'Candidate · no accepted invitation yet')}</span>${p.pending ? ` <span class="badge amber">${L('待批准后可邀审', 'Awaiting approval to invite')}</span>` : ''}</p>${sameName(p).length ? `<div class="callout amber">${L('库中另有同名人员，邮箱不同，按不同人员保存：', 'Another person with the same name and a different email is stored separately: ')}${sameName(p).map((x) => esc(x.email + ' · ' + x.org)).join('; ')}</div>` : ''}<div class="two contact"><div><small class="muted">${L('邮箱', 'Email')}</small><p>${esc(p.email)}</p></div><div><small class="muted">${L('电话', 'Phone')}</small><p>${esc(p.phone)}</p></div></div><h4>${L('历次投稿', 'Submitted articles')} (${papers.length})</h4><div class="paper-mini">${papers.map((x) => `<div><small>${esc(x.id)} · ${esc(journals[x.j].name)} · ${esc(x.date)}</small><b>${esc(x.title)}</b><span class="muted small">${esc(x.keys)}</span></div>`).join('')}</div><p class="muted small">${L('仅供内部使用，电话与邮箱不公开。当前稿件的作者不能评审自己的论文。', 'Internal use only; contact details are never public. Authors of a manuscript cannot be invited to review it.')}</p></div>`,
   );
 }
 function poolCsv(all) {
   const rows = [
-    ['Name', 'Email', 'Phone', 'Institution', 'Manuscript ID', 'Title', 'Journal', 'Keywords', 'Submitted'],
+    ['Name', 'Email', 'Phone', 'Institution', 'Research area', 'Reviewer role', 'Manuscript ID', 'Title', 'Journal', 'Keywords', 'Submitted'],
   ];
   for (const p of $$('.candidate:not([hidden])').map((el) => pool[+el.dataset.act.split(':')[1]]))
     for (const x of p.papers.filter((x) => all || editorJournals.includes(x.j)))
-      rows.push([p.name, p.email, p.phone, p.org, x.id, x.title, journals[x.j].name, x.keys, x.date]);
+      rows.push([p.name, p.email, p.phone, p.org, p.field || '', hasReviewer(p.email) ? 'Reviewer' : 'Candidate', x.id, x.title, journals[x.j].name, x.keys, x.date]);
   csvFile(rows, 'reviewer-pool.csv');
 }
 
@@ -911,10 +934,47 @@ function moreChange(t) {
     render(false);
   }
   if (t.id === 'sim-fail') simFail = t.checked;
+  // 作者指南：后台切换期刊、作者端切换期刊。
+  if (t.id === 'guide-j') {
+    guideJ = +t.value;
+    render(false);
+  }
+  if (t.id === 'guide-switch') go('desk/author/guidelines/' + t.value);
+  // 我的稿件：组合筛选。
+  if (t.id?.startsWith('mf-')) {
+    authorFilter[t.id.slice(3)] = t.value;
+    refreshMine();
+  }
+  if (t.form?.dataset.form === 'contact' && t.name === 'ms') contactForm(+t.value);
+  if (t.closest?.('#prod-authors') && t.type === 'checkbox') liveAuthors(t);
+}
+// 只重绘列表区域，搜索框保留光标。
+function refreshMine() {
+  const r = $('#mine-region');
+  if (!r) return;
+  r.innerHTML = authorRegion();
+  localize(r);
+  const sum = $('.filter-panel summary');
+  const n = ['j', 'special', 'type', 'source', 'from', 'to'].filter((k) => authorFilter[k]).length;
+  if (sum) sum.lastChild.textContent = ' Filters' + (n ? ' (' + n + ')' : '');
 }
 function moreInput(t) {
   if (t.name === 'abstract' && $('#word-count'))
     $('#word-count').textContent = t.value.trim().split(/\s+/).filter(Boolean).length + ' / 350';
   if (t.name === 'keys' && $('#key-count'))
     $('#key-count').textContent = t.value.split(/[,;]/).filter((k) => k.trim()).length + ' entered';
+  if (t.closest?.('#prod-authors') && t.type !== 'checkbox') liveAuthors(t);
+  if (t.id === 'mine-q') {
+    authorFilter.q = t.value;
+    refreshMine();
+  }
+  if (t.id === 'list-q') {
+    const kind = t.dataset.list;
+    listQuery[kind] = t.value;
+    const r = $('#list-region');
+    if (r) {
+      r.innerHTML = listRegion(kind);
+      localize(r);
+    }
+  }
 }

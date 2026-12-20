@@ -40,12 +40,16 @@ for (const s of submissions) {
   s.handler = s.authors === accounts[1].name ? accounts.at(-1).name : accounts[1].name;
   if (s.status !== 'Initial check') s.rules = { ...cfg(s.j) };
 }
+// 样例：部分稿件由 Alex Kim 负责，用于演示「我负责的」随当前编辑账号变化。
+submissions[2].handler = submissions[6].handler = accounts.at(-1).name;
 function validDecision(s) {
   const reject = (msg) => {
     feedback(msg);
     return false;
   };
   if (!s.choice || !canInvite(s)) return reject('Select an active manuscript and decision.');
+  if (s.reviewers.some((r) => r.status === 'Reopened'))
+    return reject('A reopened review is awaiting resubmission. Wait for it or cancel the reopening first.');
   if (s.choice === 'Accept' && countForDecision(s) < threshold(s) && (!s.exception || !s.reason.trim()))
     return reject('An exception requires a written reason and approval by the editor-in-chief.');
 
@@ -67,7 +71,7 @@ function feedback(msg) {
     e.role = 'alert';
     $('.modal-body', dialog).prepend(e);
   }
-  e.textContent = msg;
+  e.textContent = localized(route[0]) ? translateLabel(msg) : msg;
   dialog.scrollTop = 0;
 }
 function validateRegistration(f, d) {
@@ -124,7 +128,7 @@ function filesValid(d) {
 }
 function submissionReview(d) {
   const rows = [
-    ['Journal & type', [journals[d.j]?.name, d.type]],
+    ['Journal & type', [journals[d.j]?.name, d.type, d.source, d.special && 'Special issue · ' + d.special]],
     ['Manuscript', [d.title, d.abstract, d.keys, d.suggested, d.excluded]],
     [
       'Authors',
@@ -136,7 +140,8 @@ function submissionReview(d) {
             p.email,
             p.phone,
             p.orcid,
-            d.corr === i ? 'Corresponding author · ' + p.address : '',
+            p.field && 'Research area · ' + p.field,
+            d.corr === i ? 'Corresponding author' + (p.address ? ' · ' + p.address : '') : '',
           ]
             .filter(Boolean)
             .join(' · '),
@@ -191,77 +196,160 @@ function authorState(s) {
 function authorSchedule(s) {
   return `<div class="progress-line">${['Submitted', s.v > 1 ? 'Revision V' + s.v : 'Technical check', s.status].map((t) => `<span>${icon('CircleCheck', 15)} ${esc(t)}</span>`).join('')}</div>${s.versions?.length ? section('Submission history', s.versions.map((v) => `<p>V${v.v} · ${esc(v.files.map((f) => f.name).join(', ') || 'Original submission')}</p>`).join('')) : ''}`;
 }
-let processFilter = '',
-  decisionFilter = 'Drafts',
-  assignedOnly = false;
-const filters = [
-  'All',
-  'In review',
-  'Accepted',
-  'Rejected',
-  'Withdrawn',
-  'Production',
-  'Paid',
-  'Proofed',
-  'Published',
+// —— 编辑端分类：处理结果与当前进度为两个维度，可叠加（如「录用 + 已发表」）。撤稿申请待处理与已撤稿分开 ——
+let assignedOnly = false;
+const listQuery = { invitations: '', decisions: '', process: '' };
+const resultFilter = { decisions: 'drafts', process: '' },
+  progressFilter = { decisions: '', process: '' };
+const resultOpts = [
+  ['', 'All results'],
+  ['drafts', 'Decision drafts'],
+  ['accepted', 'Accepted'],
+  ['rejected', 'Rejected'],
+  ['withdrawn', 'Withdrawn'],
 ];
+const stages = [
+  ['', 'All stages'],
+  ['initial', 'Initial check'],
+  ['review', 'In review'],
+  ['revision', 'Revision'],
+  ['withdrawal', 'Withdrawal requested'],
+  ['production', 'Production'],
+  ['paid', 'Paid'],
+  ['proofed', 'Proofed'],
+  ['published', 'Published'],
+];
+const liveProduction = (s) => production.find((p) => p.id === s.id && !p.closed);
+function resultMatch(s, k) {
+  const p = liveProduction(s);
+  switch (k) {
+    case 'drafts':
+      return isDraft(s);
+    case 'accepted':
+      return ['Accepted', 'Published'].includes(s.status) || !!p;
+    case 'rejected':
+      return s.status === 'Rejected';
+    case 'withdrawn':
+      return s.status === 'Withdrawn';
+    default:
+      return true;
+  }
+}
+function stageMatch(s, k) {
+  const p = liveProduction(s);
+  switch (k) {
+    case 'initial':
+      return s.status === 'Initial check';
+    case 'review':
+      return ['In review', 'Revision received', 'Decision draft', 'Awaiting sign-off'].includes(s.status) && !p;
+    case 'revision':
+      return ['Revision required', 'Files requested'].includes(s.status);
+    case 'withdrawal':
+      return s.status === 'Withdrawal requested';
+    case 'production':
+      return !!p && !p.published;
+    case 'paid':
+      return !!p && ['Paid', 'Waived'].includes(p.bill?.status);
+    case 'proofed':
+      return p?.proof === 'Approved';
+    case 'published':
+      return s.status === 'Published' || !!p?.published;
+    default:
+      return true;
+  }
+}
+// 检索范围：稿号、标题、作者姓名（含投稿时填写的全部作者）。
+const matchQuery = (s, q) =>
+  !q.trim() ||
+  [s.id, s.title, s.authors, ...(s.people || []).map((p) => p.name)].join(' ').toLowerCase().includes(q.trim().toLowerCase());
 const filterBox = (kind) =>
   `<label class="find wide-find">${icon('Search')}<input type="search" id="record-filter" placeholder="${kind === 'members' ? 'Search by name, institution or role' : 'Search by manuscript ID or title'}" aria-label="Search ${kind}"></label>`;
-function stageMatches(s, k) {
-  const p = production.find((p) => p.id === s.id && !p.closed);
-  return (
-    !k ||
-    k === 'All' ||
-    (k === 'Drafts'
-      ? isDraft(s)
-      : k === 'Paid'
-        ? p?.bill?.status === 'Paid'
-        : k === 'Proofed'
-          ? p?.proof === 'Approved'
-          : k === 'Production'
-            ? p && !p.published
-            : k === 'Accepted'
-              ? p || s.status === 'Accepted'
-              : s.status === k)
-  );
-}
-function filterTabs(cmd, opts, current) {
-  return `<div class="tabs stage-tabs">${opts.map((t) => btn(cmd + ':' + t, t, t === current ? 'on' : '')).join('')}</div>`;
-}
-const queueShortcuts = () =>
-  `<div class="quick-filter">${['Accepted', 'Paid', 'Proofed', 'Published', 'Withdrawn'].map((k) => btn('process:' + k, k + ' ' + icon('ArrowUpRight', 14), 'link')).join('')}</div>`;
-function decisionList() {
+const listSearch = (kind) =>
+  `<label class="find wide-find">${icon('Search')}<input type="search" id="list-q" data-list="${kind}" value="${esc(listQuery[kind])}" placeholder="Search by manuscript ID, title or author" aria-label="Search ${kind}"></label>`;
+function scoped(kind) {
   return submissions
     .map((s, i) => ({ s, i }))
-    .filter(({ s }) => editorJournals.includes(s.j) && stageMatches(s, decisionFilter));
+    .filter(
+      ({ s }) =>
+        editorJournals.includes(s.j) &&
+        matchQuery(s, listQuery[kind]) &&
+        (kind !== 'process' || !assignedOnly || s.handler === me().name),
+    );
 }
-function decisionTools() {
-  return filterBox('decisions') + filterTabs('decTab', ['Drafts', ...filters], decisionFilter);
+function chipRow(kind, dim, opts, current, base) {
+  return `<div class="chip-row"><b>${dim === 'result' ? 'Decision result' : 'Current stage'}</b>${opts
+    .map(([k, t]) => {
+      const n = base.filter(({ s }) => (dim === 'result' ? resultMatch(s, k) : stageMatch(s, k))).length;
+      return btn('lf:' + kind + ':' + dim + ':' + k, `${t} <span>${n}</span>`, 'chip ' + (k === current ? 'on' : ''));
+    })
+    .join('')}</div>`;
+}
+function filteredList(kind) {
+  const base = scoped(kind);
+  return {
+    base,
+    list: base.filter(({ s }) => resultMatch(s, resultFilter[kind]) && stageMatch(s, progressFilter[kind])),
+  };
+}
+const queueShortcuts = () =>
+  `<div class="quick-filter">${[
+    ['result', 'accepted', 'Accepted'],
+    ['stage', 'paid', 'Paid'],
+    ['stage', 'proofed', 'Proofed'],
+    ['stage', 'published', 'Published'],
+    ['stage', 'withdrawal', 'Withdrawal requested'],
+    ['result', 'withdrawn', 'Withdrawn'],
+  ]
+    .map(([dim, k, t]) => btn('process:' + dim + ':' + k, t + ' ' + icon('ArrowUpRight', 14), 'link'))
+    .join('')}</div>`;
+function decisionList() {
+  return filteredList('decisions').list;
+}
+// 搜索框之外的可刷新区域：输入时只重绘这里，光标不丢失。
+function listRegion(kind) {
+  if (kind === 'invitations') {
+    const rows = scoped('invitations').filter(({ s }) => s.reviewers.length);
+    return `<div class="panel stack">${
+      rows
+        .map(
+          ({ s, i }) =>
+            `<div class="between inv-row"><div class="grow"><p class="muted">${esc(s.id)} · ${reports(s)} of ${need(s)} reports · ${esc(s.authors)}</p><h3>${esc(s.title)}</h3><div class="row">${s.reviewers.map((r) => `<span class="small">${esc(r.name)} ${status(r.status)}</span>`).join('')}</div></div>${btn('select:' + i, 'Manage ' + arrow, 'btn outline sm')}</div>`,
+        )
+        .join('') || `<p>${listQuery.invitations ? 'No matches' : 'No outstanding invitations.'}</p>`
+    }</div>`;
+  }
+  const { base, list } = filteredList(kind);
+  const chips =
+    chipRow(kind, 'result', resultOpts, resultFilter[kind], base.filter(({ s }) => stageMatch(s, progressFilter[kind]))) +
+    chipRow(kind, 'stage', stages, progressFilter[kind], base.filter(({ s }) => resultMatch(s, resultFilter[kind])));
+  if (kind === 'decisions')
+    return `${chips}<div class="panel stack">${
+      list
+        .map(
+          ({ s, i }) =>
+            `<div class="between"><div class="grow"><p class="muted">${esc(s.id)} · ${reports(s)} reports · ${esc(s.choice || s.status)}${s.exception ? ' · exception requested' : ''} · ${esc(s.authors)}</p><h3>${esc(s.title)}</h3></div>${status(s.status)}<div class="actions desktop">${!isDraft(s) ? btn('details:' + i, 'View record', 'btn sm outline') : btn('decision:' + i, 'Edit draft', 'btn outline sm')}${isDraft(s) ? btn('letter:' + i, 'Preview letter', 'btn outline sm') + btn('issue:' + i, icon('BadgeCheck', 15) + ' Sign & issue', 'btn sm', maySign(s) && s.choice ? '' : 'disabled title="Switch to editor-in-chief to sign"') : ''}</div></div>`,
+        )
+        .join('') || '<p>No matching manuscripts</p>'
+    }</div>`;
+  return `${chips}<div class="ledger panel"><div class="ledger-row head"><span>Manuscript</span><span>Editorial stage</span><span>Invoice</span><span>Proof</span><span>Publication</span></div><div>${
+    list
+      .sort((a, b) => Number(!!linkedProduction(b.s)) - Number(!!linkedProduction(a.s)))
+      .map(({ s, i }) => {
+        const p = liveProduction(s);
+        return `<button class="ledger-row ${mobile() ? 'compact' : ''}" data-act="details:${i}"><span><small>${esc(s.id)} · V${s.v} · ${esc(s.authors)}</small><strong>${esc(s.title)}</strong><small>${esc(s.handler || 'Unassigned')}${s.handler === me().name ? ' (you)' : ''} · ${esc(s.date)}</small></span><span>${status(s.status)}</span><span>${esc(p?.bill?.status || '—')}</span><span>${esc(p?.proof || '—')}</span><span>${esc(p?.published ? 'Published' : p?.held ? 'On hold' : p ? 'Production' : '—')}</span></button>`;
+      })
+      .join('') || empty('No matching manuscripts')
+  }</div></div>`;
 }
 function processPage() {
-  const list = submissions
-    .filter(
-      (s) =>
-        editorJournals.includes(s.j) &&
-        stageMatches(s, processFilter) &&
-        (!assignedOnly || s.handler === accounts[1].name),
-    )
-    .sort((a, b) => Number(!!linkedProduction(b)) - Number(!!linkedProduction(a)));
   return (
     workTitle(
       'Process manuscripts',
-      btn('assigned', icon('UserRound', 16) + (assignedOnly ? 'Show all' : 'Assigned to me'), 'btn outline'),
+      btn('assigned', icon('UserRound', 16) + (assignedOnly ? 'Show all' : 'Assigned to me'), 'btn outline' + (assignedOnly ? ' on-state' : '')),
+      `Signed in as ${esc(me().name)} · ${assignedOnly ? 'showing manuscripts you handle' : 'showing all manuscripts in your journals'}`,
     ) +
-    filterBox('manuscripts') +
-    filterTabs('procTab', filters, processFilter || 'All') +
-    `<div class="ledger panel"><div class="ledger-row head"><span>Manuscript</span><span>Editorial stage</span><span>Invoice</span><span>Proof</span><span>Publication</span></div><div class="searchable">${
-      list
-        .map((s) => {
-          const p = production.find((p) => p.id === s.id && !p.closed);
-          return `<button class="ledger-row" data-act="details:${submissions.indexOf(s)}"><span><small>${esc(s.id)} · V${s.v}</small><strong>${esc(s.title)}</strong><small>${esc(s.handler || 'Unassigned')} · ${esc(s.date)}</small></span><span>${status(s.status === 'Published' ? 'Accepted' : s.status)}</span><span>${esc(p?.bill?.status || '—')}</span><span>${esc(p?.proof || '—')}</span><span>${esc(p?.published ? 'Published' : p?.held ? 'On hold' : p ? 'Production' : '—')}</span></button>`;
-        })
-        .join('') || empty('No matching manuscripts')
-    }</div></div>`
+    listSearch('process') +
+    `<div id="list-region">${listRegion('process')}</div>`
   );
 }
 function roundPanel(s) {
@@ -274,7 +362,7 @@ function roundPanel(s) {
             x.reports
               .map(
                 (r, k) =>
-                  `<article class="recap"><h4>Reviewer ${k + 1} · ${esc(r.recommendation || 'Review report')}</h4><p>${esc([r.rating, r.impact, r.originality, r.english, r.again].filter(Boolean).join(' · '))}</p><p><b>To the author</b> · ${esc(r.publicNote)}</p><p><b>Confidential</b> · ${esc(r.privateNote || 'None')}</p>${r.attachment?.size ? btn('annotation:' + submissions.indexOf(s) + ':' + x.v + ':' + k, icon('Download') + ' ' + esc(r.attachment.name), 'link') : ''}</article>`,
+                  `<article class="recap"><h4>Reviewer ${k + 1} · ${esc(r.recommendation || 'Review report')}</h4><p>${esc([r.rating, r.impact, r.originality, r.english, r.again].filter(Boolean).join(' · '))}</p><p><b>To the author</b> · ${esc(r.publicNote)}</p><p><b>Confidential</b> · ${esc(r.privateNote || 'None')}</p>${r.attachment?.size ? btn('annotation:' + submissions.indexOf(s) + ':' + x.v + ':' + k, icon('Download') + ' ' + esc(r.attachment.name), 'link') : ''}${r.revisions?.length ? `<p class="badge amber">Corrected report</p>${revisionTrail(r)}` : ''}</article>`,
               )
               .join(''),
           )
@@ -285,7 +373,7 @@ function roundPanel(s) {
 function editorSections(s, i) {
   const j = s.submission;
   return `<p class="muted">Handling editor · ${esc(s.handler || 'Unassigned')}</p><div class="row desktop">${canInvite(s) ? btn('assignEditor:' + i, 'Assign editor', 'link') : ''}${s.status === 'Files requested' ? btn('requestAgain:' + i, 'Remind author', 'btn outline sm') : ''}${s.status === 'Revision received' ? btn('decision:' + i, 'Review response', 'btn outline sm') : ''}</div>
- ${j ? section('Submission details', `<p>${esc(j.abstract)}</p><p>Funding · ${esc(j.fund || '—')}</p><p>Suggested · ${esc(j.suggested || '—')}</p><p>Excluded · ${esc(j.excluded || '—')}</p><p>${esc([j.ethicsNo, j.trialNo, j.ai].filter(Boolean).join(' · '))}</p>`) : ''}
+ ${j ? section('Submission details', `<p class="muted small">Source · ${esc(s.source || 'Direct submission')}${s.special ? ' · Special issue · ' + esc(s.special) : ''}</p><p>${esc(j.abstract)}</p><p>Funding · ${esc(j.fund || '—')}</p><p>Suggested · ${esc(j.suggested || '—')}</p><p>Excluded · ${esc(j.excluded || '—')}</p><p>${esc([j.ethicsNo, j.trialNo, j.ai].filter(Boolean).join(' · '))}</p>`) : ''}
  ${editorFiles(s, i)}
  ${section('Reviewer invitations · ' + s.reviewers.length, s.reviewers.map((r, k) => personRow(r, k)).join('') || '<p>No invitations sent.</p>', s.status === 'In review')}
  ${roundPanel(s)}${s.letters?.length ? section('Decision history', s.letters.map((l) => `<p><b>${esc(l.type)} · ${esc(l.date)}</b><br>${esc(l.text)}</p>`).join('')) : ''}`;
@@ -310,34 +398,43 @@ function editorFiles(s, i) {
       )
     : '';
 }
-function boardMembers(j) {
-  return (journals[j].board ?? defaultBoard)
-    .split('\n')
-    .map((line) => line.split('|').map((v) => v.trim()))
-    .filter((a) => a[1]);
-}
+// 编委：使用管理端维护的编委资料（含真实邀审邮箱）。邀审时排除该编委本人署名的稿件。
+const boardMembers = (j) => journals[j].members || [];
+const stripTitle = (n) => String(n || '').toLowerCase().replace(/^(dr|professor|prof)\.?\s+/, '').trim();
+const authoredBy = (s, m) =>
+  (m.email && (s.people || []).some((a) => normEmail(a.email) === normEmail(m.email))) ||
+  s.authors.split(/,\s*/).some((x) => stripTitle(x) === stripTitle(m.name));
 let boardJ = 1;
 function boardPage() {
   const options = live().filter((j) => editorJournals.includes(j.id));
   if (!options.some((j) => j.id === boardJ)) boardJ = options[0]?.id;
   if (boardJ == null) return empty('No journals');
   return (
-    workTitle('Editorial board') +
-    `<div class="queue-filter"><select id="board-j">${options.map((j) => opt(j.id, j.name, boardJ)).join('')}</select>${filterBox('members')}</div><div class="paper-list searchable">${boardMembers(
-      boardJ,
-    )
-      .map(
-        ([role, n, org, country], i) =>
-          `<div class="between"><div><small>${esc(role)}</small><h3>${esc(n)}</h3><p class="muted">${esc(org)} · ${esc(country)}</p></div>${btn('boardMember:' + i, 'Invite to review ' + arrow, 'btn outline sm')}</div>`,
-      )
-      .join('')}</div>`
+    workTitle('Editorial board', '', 'Invitations go to the email held in the board record. Manuscripts the member authored are not offered.') +
+    `<div class="queue-filter"><select id="board-j">${options.map((j) => opt(j.id, j.name, boardJ)).join('')}</select>${filterBox('members')}</div><div class="paper-list searchable">${
+      boardMembers(boardJ)
+        .map(
+          (m, i) =>
+            `<div class="between"><div class="grow"><small>${esc(m.role)}</small><h3>${esc(m.name)}</h3><p class="muted">${esc([m.org, m.country].filter(Boolean).join(' · '))}</p><p class="small ${m.email ? 'muted' : 'warn-text'}">${m.email ? icon('Mail', 14) + ' ' + esc(m.email) : 'No email on record · add one in Admin › Journals before inviting'}</p></div>${btn('boardMember:' + i, 'Invite to review ' + arrow, 'btn outline sm', m.email ? '' : 'disabled')}</div>`,
+        )
+        .join('') || '<p>No board members recorded.</p>'
+    }</div>`
   );
 }
 function boardForm(i) {
-  const [role, n, org, country] = boardMembers(boardJ)[i];
+  const m = boardMembers(boardJ)[i];
+  if (!m?.email) return toast('Add an email for this member first.');
+  const open = submissions.filter((s) => s.j === boardJ && canInvite(s));
+  const own = open.filter((s) => authoredBy(s, m)),
+    invited = open.filter((s) => !own.includes(s) && s.reviewers.some((r) => normEmail(r.email) === normEmail(m.email) && !closedReview.includes(r.status))),
+    ok = open.filter((s) => !own.includes(s) && !invited.includes(s));
   modal(
-    esc(n),
-    `<form class="stack" data-form="boardInvite" data-i="${i}"><p>${esc([role, org, country].join(' · '))}</p>${selectField('Manuscript', 'ms', [['', 'Select a manuscript'], ...submissions.filter((s) => s.j === boardJ && canInvite(s)).map((s) => [submissions.indexOf(s), s.id + ' · ' + s.title])], '', 'required')}${input('Reviewer email', 'email', n.toLowerCase().replace(/[^a-z]/g, '') + '@example.org', '', 'required type="email"')}<button class="btn">Invite to review ${arrow}</button></form>`,
+    esc(m.name),
+    `<form class="stack" data-form="boardInvite" data-i="${i}"><p>${esc([m.role, m.org, m.country].filter(Boolean).join(' · '))}</p><div class="callout">${icon('Mail', 15)} Invitation email · <b>${esc(m.email)}</b><br><span class="small">From the board record. The reviewer workspace opens when this email accepts.</span></div>${selectField('Manuscript', 'ms', [['', ok.length ? 'Select a manuscript' : 'No manuscripts available'], ...ok.map((s) => [submissions.indexOf(s), s.id + ' · ' + s.title])], '', 'required')}${
+      own.length || invited.length
+        ? `<div class="muted small">${own.map((s) => `<p>${icon('Ban', 14)} ${esc(s.id)} · not offered: ${esc(m.name)} is an author</p>`).join('')}${invited.map((s) => `<p>${icon('Clock3', 14)} ${esc(s.id)} · already invited</p>`).join('')}</div>`
+        : ''
+    }${checkField('I have checked this email belongs to ' + m.name + '.', 'verified', true)}<button class="btn" ${ok.length ? '' : 'disabled'}>Continue to invitation ${arrow}</button></form>`,
   );
 }
 const eligible = (s, p) =>
@@ -354,14 +451,16 @@ function openInvitation(s, member) {
   const c = rulesFor(s),
     reply = addDays(new Date(), +c.reply),
     period = s.v > 1 ? 10 : +c.review;
-  const elig = editorPool().filter((p) => eligible(s, p));
+  const all = editorPool().filter((p) => eligible(s, p)),
+    elig = all.filter((p) => !p.pending),
+    held = all.length - elig.length;
   modal(
     'Invite reviewers',
     `<form class="stack" data-form="invite"><p><b>${esc(s.id)}</b> · ${esc(s.title)}</p><div class="callout">Invite a group together. After two accept, remaining invitations close. You can invite additional reviewers later.</div>
  <p class="muted small">Recommended initial shortlist: four or more candidates. Verify the editor-in-chief’s approval before sending.</p>${s.submission?.excluded ? `<p>Excluded: ${esc(s.submission.excluded)}</p>` : ''}
  ${section('Add an external reviewer', `<div class="two">${input('Full name', 'person', member?.name)}${input('Email', 'email', member?.email, '', 'type="email"')}</div>${input('Institution', 'org', member?.org)}`, !!member)}
  <label class="find wide-find">${icon('Search', 16)}<input type="search" id="invite-search" placeholder="Search expertise, paper titles or names"></label>
- <fieldset class="pick-list">${elig
+ ${held ? `<p class="muted small">${held} candidate${held > 1 ? 's' : ''} awaiting approval by the journal are not shown.</p>` : ''}<fieldset class="pick-list">${elig
    .map(
      (p) =>
        `<label class="check"><input type="checkbox" name="who" value="${pool.indexOf(p)}"><span><b>${esc(p.name)}</b> · ${esc(p.org)}<small hidden>${esc(
@@ -421,14 +520,17 @@ function sendInvites(f, fd, d) {
       date: actualDeadline(s, r),
       v: s.v,
       status: 'Invited',
+      email: r.email,
+      source: d.source || '',
     });
+    taskToken(tasks.at(-1));
     record('email', 'EMAIL_REVIEW_INVITE · ' + s.id, r.email);
   }
   syncMs(s.id, { status: 'In review' }, 'Peer review started');
   syncMs(s.id, {}, 'Invited ' + group.map((p) => p.name).join(', ') + ' · ' + d.reason);
   queueStatus = '';
   render(false);
-  toast(group.length + ' invitations recorded · Demo only');
+  toast(group.length + (group.length === 1 ? ' invitation' : ' invitations') + ' recorded · Demo only');
 }
 function actualDeadline(s, r) {
   return fmt(
@@ -516,7 +618,8 @@ function reviewSummary(t) {
   );
 }
 function completeTask(t) {
-  if (t.status !== 'Accepted' || (t.r && (!canInvite(t.s) || t.s.v !== t.v))) return false;
+  if (!['Accepted', 'Reopened'].includes(t.status) || (t.r && (!canInvite(t.s) || t.s.v !== t.v))) return false;
+  const corrected = t.status === 'Reopened';
   const {
     publicNote,
     privateNote,
@@ -549,6 +652,7 @@ function completeTask(t) {
     coemail,
     transfer,
   });
-  if (t.s) syncMs(t.id, {}, 'Report received for V' + t.v);
+  if (corrected) updateTask(t, { resubmittedAt: today(), reopenReason: '' });
+  if (t.s) syncMs(t.id, {}, (corrected ? 'Corrected report resubmitted for V' : 'Report received for V') + t.v);
   return true;
 }

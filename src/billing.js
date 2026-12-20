@@ -143,12 +143,8 @@ const fields = [
   'revised',
   'accepted',
   'special',
-  'authorsNote',
-  'countries',
-  'authorMap',
   'fund',
   'coi',
-  'fullText',
   'refs',
   'disclosure',
   'corrigendum',
@@ -156,15 +152,11 @@ const fields = [
   'onlineDate',
 ];
 const attrNames = {
-  authorsNote: 'Author notes',
-  authorMap: 'Author affiliations',
-  countries: 'Countries',
   fund: 'Funding',
   coi: 'Conflicts of interest',
   disclosure: 'Editorial disclosure',
   corrigendum: 'Corrigendum',
   refs: 'References',
-  fullText: 'Full text',
 };
 function productionFields(p) {
   const field = (t, k) => input(t, k, p[k]);
@@ -173,19 +165,17 @@ function productionFields(p) {
       'Publication details',
       `<div class="two">${selectField('Manuscript type', 'type', articleTypes(p.j), p.type)}${field('Special issue', 'special')}${field('First page / article number', 'pages')}${field('Last page', 'endPage')}${field('Article identifier (PII)', 'pii')}${field('Sort order', 'sort')}${input('Copyright holder', 'copyright', p.copyright || 'The authors')}${selectField('Subscription', 'subscribe', ['No', 'Yes'], p.subscribe)}${field('Submitted', 'received')}${field('Revised', 'revised')}${field('Accepted', 'accepted')}${input('Published on release', 'onlineDate', today(), '', 'readonly')}</div>`,
     ) +
+    section('Authors & institutions', prodAuthors(p), true) +
     section(
-      'Authors, funding & disclosures',
-      field('Author–institution mapping (e.g. Smith¹, Lin²)', 'authorMap') +
-        field('Countries', 'countries') +
-        field('Author notes / contributions', 'authorsNote') +
-        field('Funding and grant identifiers', 'fund') +
+      'Funding & disclosures',
+      field('Funding and grant identifiers', 'fund') +
         field('Conflicts of interest', 'coi') +
         field('Editorial disclosure', 'disclosure') +
         field('Corrigendum', 'corrigendum'),
     ) +
     section(
       'Article content & assets',
-      area('Full text (optional, manually entered)', 'fullText', p.fullText) +
+      `<p class="callout small">${icon('FileText', 15)} Readers get the abstract on the article page and the full text in the final PDF. The full text is not entered here.</p>` +
         area('References (one per line)', 'refs', p.refs) +
         checkField('Display references on the article page', 'showRefs', false, p.showRefs) +
         checkField('Editor’s choice', 'choiceArticle', false, p.choiceArticle) +
@@ -240,6 +230,11 @@ function canPreview(p) {
   }
   if (p.proof !== 'Approved') {
     toast('Request author approval in Invoices & waivers first.');
+    return false;
+  }
+  const who = peopleError(p);
+  if (who) {
+    toast(who);
     return false;
   }
   if (!p.approval) {

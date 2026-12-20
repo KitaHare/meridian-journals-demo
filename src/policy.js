@@ -10,6 +10,8 @@ const policyPages = [
 Check that your work fits the aims and scope of the journal you choose. Manuscripts are submitted online through the Submission Center. You can save a draft at any point and continue later.
 
 ## Article types
+Accepted article types vary by journal; the journal's Author Guidelines list the current types.
+
 | Article type | Abstract | Main text | Best for |
 | Research article | Up to 350 words | No fixed limit | Original research with full methods |
 | Review article | Up to 350 words | No fixed limit | Critical synthesis of published work |
@@ -45,11 +47,13 @@ For questions about a manuscript, contact the editorial office of the journal co
     ico: 'FileText',
     body: `## File formats
 | File | Format and size | Required |
-| Main manuscript | DOCX or PDF, up to 50 MB | Yes |
-| Review copy | PDF without author information, up to 50 MB | Yes |
+| Main manuscript | DOCX or PDF; size limit set by each journal | Yes |
+| Review copy | PDF without author information | Yes |
 | Cover letter | PDF or DOCX | Recommended |
 | Supplementary material | PDF, DOCX or ZIP, up to 100 MB | Optional |
 | Response to reviewers | PDF or DOCX | For revisions |
+
+Each journal sets its accepted article types, file formats, size limits and required declarations. Check the journal's Author Guidelines in the Submission Center before you submit.
 
 ## Title, abstract and keywords
 - **Title** – concise and specific; avoid abbreviations.
@@ -208,36 +212,39 @@ function guidelinesModal(slug) {
   dialog.scrollTop = 0;
 }
 
-// 投稿每一步右侧的要点提示。
+// 投稿每一步右侧的要点提示：文章类型、格式、大小与声明均读取所选期刊的投稿设置，与作者指南一致。
 function stepTips(step, d) {
   const words = (d.abstract || '').trim().split(/\s+/).filter(Boolean).length;
   const keys = (d.keys || '').split(/[,;]/).filter((k) => k.trim()).length;
+  const has = d.j !== '' && d.j != null,
+    c = cfg(d.j),
+    rule = has ? guideOf(d.j).pub.rules?.[d.type] || {} : {};
   const tips = [
     [
       'instructions',
       'Article types',
-      `<ul><li>Research article, Review article, Methods and Short communication.</li><li>A journal chosen on the website stays locked for this submission.</li><li>Journals that have paused submissions are not listed.</li></ul>`,
+      `<ul><li>${has ? esc(articleTypes(d.j).join(', ')) + '.' : 'Choose a journal to see the article types it accepts.'}</li><li>A journal chosen on the website stays locked for this submission.</li><li>Journals that have paused submissions are not listed.</li></ul>`,
     ],
     [
-      'preparation',
+      'formatting',
       'Title, abstract & keywords',
-      `<ul><li>Abstract: up to 350 words. <b id="word-count">${words} / 350</b></li><li>Keywords: 3–6, separated by commas. <b id="key-count">${keys} entered</b></li><li>No references in the abstract.</li></ul>`,
+      `<ul><li>Abstract (${esc(d.type)}): ${esc(rule.abstract || 'up to 350 words')}. <b id="word-count">${words} / 350</b></li><li>Keywords: 3–6, separated by commas. <b id="key-count">${keys} entered</b></li><li>No references in the abstract.</li></ul>`,
     ],
     [
-      'preparation',
+      'instructions',
       'Authors',
-      `<ul><li>List authors in the same order as the manuscript; use the arrows to reorder.</li><li>Mark exactly one corresponding author with a working email.</li><li>ORCID format: 0000-0000-0000-0000.</li></ul>`,
+      `<ul><li>List authors in the same order as the manuscript; use the arrows to reorder.</li><li>Mark exactly one corresponding author with a working email. The address is optional.</li><li>Research areas are optional and help editors find reviewers.</li><li>ORCID format: 0000-0000-0000-0000.</li></ul>`,
     ],
     [
-      'preparation',
+      'formatting',
       'Files',
-      `<ul><li>Main manuscript: DOCX or PDF.</li><li>Review copy: PDF for peer review.</li><li>Cover letter and supplementary material are optional.</li><li>Figures: at least 300 dpi.</li></ul>`,
+      `<ul><li>Main manuscript: ${esc(c.formats)}.</li><li>Each file up to ${esc(c.maxSize)} MB.</li><li>Review copy: PDF for peer review.</li><li>Cover letter and supplementary material are optional.</li><li>Figures: at least 300 dpi.</li></ul>`,
     ],
     [
-      'ethics',
+      'instructions',
       'Declarations',
-      `<ul><li>Give ethics approval or registration numbers where applicable.</li><li>State whether generative AI was used and how.</li><li>After you submit, files are locked; changes go through the editorial office.</li></ul>`,
+      `<ul><li>Required by this journal: ${c.decl.length} declaration${c.decl.length === 1 ? '' : 's'}.</li><li>Give ethics approval or registration numbers where applicable.</li><li>State whether generative AI was used and how.</li><li>After you submit, files are locked; changes go through the editorial office.</li></ul>`,
     ],
   ][step];
-  return `<aside class="panel tips"><div class="flex">${icon('Lightbulb', 18)}<h3>${tips[1]}</h3></div>${tips[2]}${btn('guidelines:' + tips[0], 'Read the full guidelines ' + arrow, 'link')}</aside>`;
+  return `<aside class="panel tips"><div class="flex">${icon('Lightbulb', 18)}<h3>${tips[1]}</h3></div>${tips[2]}${btn('jguide:' + (has ? d.j : '') + ':' + tips[0], (has ? 'Read the ' + esc(journals[d.j].code) + ' author guidelines ' : 'Read the author guidelines ') + arrow, 'link')}</aside>`;
 }

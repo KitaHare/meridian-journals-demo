@@ -22,13 +22,17 @@ function render(reset = true) {
             ? adminPage()
             : key === 'design'
               ? designPage()
-              : publicPage();
+              : key === 'invitation'
+                ? invitationPage()
+                : key === 'preview-journal'
+                  ? journalPreview()
+                  : publicPage();
   app.innerHTML = (embedded ? '' : demoNav(key)) + view + (compare && !key ? switcher() : '');
   const title = $('h1')?.innerText.replaceAll('\n', ' ') || 'Meridian Scientific Press';
   document.title = title + ' · MSP';
   if (reset) window.scrollTo(0, 0);
   fileFields(app);
-  $('.bell')?.setAttribute('aria-label', 'Messages');
+  $('.bell')?.setAttribute('aria-label', 'Notifications');
   $('.signin')?.setAttribute('aria-label', 'My submissions');
   if ($('#invite-main')) $('#invite-main').disabled = !filterQueue().length;
   if (mobile()) $$('.publication input,.publication textarea').forEach((el) => (el.disabled = true));
@@ -155,7 +159,16 @@ function samplePdf(a) {
 function act(name, el) {
   const [op, id = ''] = name.split(':'),
     i = +id;
-  if (flowAction(op, id, i, el, name) || paymentAction(op, id, i, el) || pageAction(op, id, i, el)) return;
+  const parts = name.split(':');
+  if (
+    flowAction(op, id, i, el, name) ||
+    paymentAction(op, id, i, el) ||
+    pageAction(op, id, i, el) ||
+    guideAction(op, id, i, parts) ||
+    reviewerAct(op, id, i, parts) ||
+    manageAction(op, id, i, parts, el)
+  )
+    return;
   switch (op) {
     case 'guide':
       modal('使用说明', $('#guide-content').innerHTML, true);
@@ -260,7 +273,10 @@ function act(name, el) {
       break;
     case 'authorTab':
       authorTab = id;
-      render(false);
+      if ($('#mine-region')) {
+        $('#mine-region').innerHTML = authorRegion();
+        localize($('#mine-region'));
+      } else render(false);
       break;
     case 'mine':
       myDetail(i);
@@ -277,10 +293,13 @@ function act(name, el) {
       render();
       break;
     case 'review':
-    case 'accept':
+      // 只能打开当前登录邮箱名下的评审任务。
+      if (taskEmail(tasks[i]) !== normEmail(reviewerSession.email)) return toast('Sign in with the invited email to open this review.');
       reviewIndex = i;
-      if (op === 'accept') acceptTask(tasks[i]);
       go('desk/reviewer/review');
+      break;
+    case 'accept':
+      acceptInvitation(i);
       break;
     case 'decline':
       modal(
@@ -289,7 +308,7 @@ function act(name, el) {
       );
       break;
     case 'declined':
-      tasks[i].status = 'Declined';
+      updateTask(tasks[i], { status: 'Declined' });
       render();
       toast('Invitation declined');
       break;
@@ -298,10 +317,13 @@ function act(name, el) {
       toast('Review draft saved in this tab');
       break;
     case 'lockReview':
-      if (!completeTask(tasks[reviewIndex])) return;
-      record('email', 'EMAIL_REVIEW_SUBMITTED_NOTICE · ' + tasks[reviewIndex].id, 'Handling editor');
-      go('desk/reviewer/completed');
-      toast('Review submitted and locked');
+      {
+        const corrected = tasks[reviewIndex]?.status === 'Reopened';
+        if (!completeTask(tasks[reviewIndex])) return;
+        record('email', (corrected ? 'EMAIL_REVIEW_CORRECTED_NOTICE · ' : 'EMAIL_REVIEW_SUBMITTED_NOTICE · ') + tasks[reviewIndex].id, 'Handling editor');
+        go('desk/reviewer/completed');
+        toast(corrected ? 'Corrected review resubmitted and locked' : 'Review submitted and locked');
+      }
       break;
     case 'publish':
       if (production[prodIndex].previewed)
@@ -320,10 +342,10 @@ function act(name, el) {
       render();
       break;
     case 'addJ':
-      editJ(journals.length);
+      newJournal();
       break;
     case 'editJ':
-      editJ(i);
+      go('admin/journal/' + i);
       break;
     default:
       moreAct(op, id, i, el, name);
@@ -386,7 +408,7 @@ document.addEventListener('input', (e) => {
           !el.textContent.toLowerCase().includes(t.value.toLowerCase())),
     );
   moreInput(t);
-  if (t.closest('[data-form="production"]') && t.id !== 'sim-fail') {
+  if (t.closest('[data-form="production"]') && t.id !== 'sim-fail' && t.id !== 'pa-email') {
     const p = production[prodIndex];
     if (!['approval', 'checked'].includes(t.name)) t.form.elements.approval.checked = false;
     invalidatePreview(p);
@@ -421,7 +443,14 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   const fd = new FormData(f),
     d = Object.fromEntries(fd);
-  if (flowSubmit(f, d, fd) || paymentSubmit(f, d, fd) || pageSubmit(f, d, fd)) return;
+  if (
+    flowSubmit(f, d, fd) ||
+    paymentSubmit(f, d, fd) ||
+    pageSubmit(f, d, fd) ||
+    reviewerSubmit(f, d, fd) ||
+    manageSubmit(f, d, fd)
+  )
+    return;
   switch (f.dataset.form) {
     case 'search': {
       const u = route[0] === f.dataset.kind ? new URLSearchParams(query) : new URLSearchParams();
@@ -467,18 +496,6 @@ document.addEventListener('submit', (e) => {
       previewArticle = publicCopy(p);
       p.previewed = true;
       go('preview');
-      break;
-    }
-    case 'editJ': {
-      const id = +f.dataset.index;
-      const j = journals[id] || { id, code: 'J' + id, ico: 'BookOpen', volume: 1 };
-      Object.assign(j, d, { live: fd.has('live'), open: fd.has('open'), featured: fd.has('featured') });
-      if (j.live || j.open) j.archived = false;
-      if (!j.original) j.original = j.name;
-      journals[id] = j;
-      record('action', 'Journal saved: ' + j.name + (j.open ? '' : ' · submissions paused'), 'Grace Liu');
-      render(false);
-      toast(lang('已保存到当前演示', 'Saved in this demo'));
       break;
     }
     default:

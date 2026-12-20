@@ -84,6 +84,11 @@ const journals = [
   live: true,
   featured: id < 3,
   volume: [6, 8, 4, 7, 5, 3][id],
+  // 公开短路径：修改后旧地址保留在 oldSlugs 中并自动跳转。
+  slug: code.toLowerCase(),
+  oldSlugs: [],
+  // 编辑部联系邮箱：作者「联系编辑部」邮件的收件地址（样例）。
+  email: code.toLowerCase() + '.office@example.org',
 }));
 const articles = [
   [
@@ -272,7 +277,7 @@ const measure = () =>
 
 function fileFields(container) {
   for (const el of $$('input[type=file]', container)) {
-    if (el.closest('.file-pick')) continue;
+    if (el.closest('.file-pick') || el.hidden) continue;
     const wrapper = document.createElement('span');
     wrapper.className = 'file-pick';
     el.before(wrapper);

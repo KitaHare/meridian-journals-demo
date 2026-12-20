@@ -32,7 +32,7 @@ function productionPage(tab) {
     failed +
     productionBanner(p) +
     `<div class="prod-heading panel"><div class="between"><div class="grow"><small>${p.id} · ${esc(journals[p.j].name)}</small><h2>${esc(p.title)}</h2></div><div class="actions">${status('Accepted')}${status(p.sync?.state === 'failed' ? 'Sync failed' : 'Awaiting publication')}</div></div></div>
- <form class="publication" data-form="production"><section class="panel stack"><h2>Public metadata</h2>${input('Article title', 'title', p.title, '', 'required')}${input('Public authors', 'authors', p.authors, '', 'required')}${input('Affiliations', 'aff', p.aff, '', 'required')}${area('Abstract', 'abstract', p.abstract, '', 'required')}${input('Keywords', 'keys', p.keys, '', 'required')}${productionFields(p)}<div class="two">${input(cfg(p.j).doiGate === 'required' ? 'DOI (required)' : 'DOI (optional)', 'doi', p.doi, '10.xxxx/…', 'pattern="10[.][0-9]{4,9}/[^ ]+"')}<div class="two">${input('Volume', 'volume', p.volume, '', 'type="number" min="1"')}${input('Issue', 'issue', p.issue, '', 'type="number" min="1"')}</div></div><p class="muted small">Volume and issue can stay empty: articles are published one by one and assigned to an issue later without changing their address or DOI.</p></section>
+ <form class="publication" data-form="production"><section class="panel stack"><h2>Public metadata</h2>${input('Article title', 'title', p.title, '', 'required')}${area('Abstract', 'abstract', p.abstract, '', 'required')}${input('Keywords', 'keys', p.keys, '', 'required')}${productionFields(p)}<div class="two">${input(cfg(p.j).doiGate === 'required' ? 'DOI (required)' : 'DOI (optional)', 'doi', p.doi, '10.xxxx/…', 'pattern="10[.][0-9]{4,9}/[^ ]+"')}<div class="two">${input('Volume', 'volume', p.volume, '', 'type="number" min="1"')}${input('Issue', 'issue', p.issue, '', 'type="number" min="1"')}</div></div><p class="muted small">Volume and issue can stay empty: articles are published one by one and assigned to an issue later without changing their address or DOI.</p></section>
  <aside class="panel stack"><h2>Publication checklist</h2>${qualityChecks(p)}<div class="flex">${icon('FileCheck2', 22)}<span class="muted grow" id="pdf-name">${esc(p.pdfName || 'No final PDF uploaded yet')}</span></div><label class="field desktop">${p.pdfName ? 'Replace final PDF' : 'Upload final PDF'}<input type="file" name="pdf" accept="application/pdf"></label><label class="check"><input type="checkbox" name="checked" ${p.checked ? 'checked' : ''} required>Public metadata and final PDF verified</label><div class="callout" id="preview-state">${p.previewed ? 'Preview checked. Ready to publish.' : 'Preview the public article before publishing. Changes require a new preview.'}</div><button class="btn outline desktop">${icon('Eye')} Preview website</button>${btn('publish', icon('Globe') + ' Confirm & publish', 'btn block desktop', p.previewed ? '' : 'disabled')}<label class="check small desktop demo-check"><input type="checkbox" id="sim-fail" ${simFail ? 'checked' : ''}>Demo: simulate a website sync failure</label><p class="phone muted">Preview and publication are available on desktop.</p></aside></form>`
   );
 }
@@ -65,8 +65,9 @@ function historyPage() {
 function saveProduction(f) {
   const p = production[prodIndex],
     fd = new FormData(f);
-  for (const key of ['title', 'authors', 'aff', 'abstract', 'keys', 'doi', 'volume', 'issue'])
+  for (const key of ['title', 'abstract', 'keys', 'doi', 'volume', 'issue'])
     p[key] = String(fd.get(key) || '').trim();
+  readPeople(p, fd);
   p.approval = fd.has('approval');
   p.checked = fd.has('checked');
   saveMetadata(p, fd);
@@ -78,9 +79,11 @@ function saveProduction(f) {
 }
 function publicCopy(p) {
   // 仅显式列出允许在前台展示的字段，不展开私有稿件对象。
+  ensurePeople(p);
   const { j, title, authors, aff, abstract, keys, volume, issue, doi, type, pdf } = p;
   return {
     ...publicFields(p),
+    ...publicPeople(p),
     j,
     title,
     authors,
@@ -113,21 +116,22 @@ function adminPage() {
   const tabs = [
     ['', '期刊', 'Journals'],
     ['pages', '网站内容', 'Website content'],
+    ['guides', '作者指南', 'Author guidelines'],
     ['settings', '投稿与评审设置', 'Submission settings'],
     ['people', '人员与角色', 'People & roles'],
-    ['logs', '邮件与日志', 'Emails & logs'],
     ['pool', '审稿人候选库', 'Reviewer pool'],
+    ['import', '历史论文导入', 'Article import'],
+    ['mail', '邮件与存储', 'Email & storage'],
+    ['logs', '日志', 'Logs'],
     ['calendar', '提醒日历', 'Reminders'],
-    ['backup', '配置快照', 'Snapshots'],
+    ['backup', '数据备份', 'Backups'],
   ];
+  const on = tab === 'journal' ? '' : tab;
   const body =
-    tab === 'calendar'
+    manageTab(tab) ??
+    (tab === 'calendar'
       ? schedulePage()
-      : tab === 'backup'
-        ? backupPage()
-        : tab === 'pages'
-          ? adminPages()
-          : tab === 'settings'
+      : tab === 'settings'
             ? adminSettings()
             : tab === 'people'
               ? adminPeople()
@@ -135,21 +139,11 @@ function adminPage() {
                 ? adminLogs()
                 : tab === 'pool'
                   ? poolPage(true)
-                  : adminJournals();
-  return `<div class="admin"><div class="admin-head between"><div class="flex">${logo}<strong>${lang('期刊管理', 'Journal administration')}</strong></div>${btn('language', icon('Languages') + lang('English', '中文'), 'btn sm outline')}</div><nav class="tabs admin-tabs">${tabs.map(([k, a, b]) => link('admin' + (k ? '/' + k : ''), lang(a, b), k === tab ? 'on' : '')).join('')}</nav><div class="admin-content">${mobile() ? `<div class="callout">${lang('期刊展示平台管理端仅支持 PC 端，请使用电脑浏览器打开。', 'Administration is available on desktop only.')}</div>` : body}</div></div>`;
+                  : adminJournals());
+  return `<div class="admin"><div class="admin-head between"><div class="flex">${logo}<strong>${lang('期刊管理', 'Journal administration')}</strong></div>${btn('language', icon('Languages') + lang('English', '中文'), 'btn sm outline')}</div><nav class="tabs admin-tabs">${tabs.map(([k, a, b]) => link('admin' + (k ? '/' + k : ''), lang(a, b), k === on ? 'on' : '')).join('')}</nav><div class="admin-content">${mobile() ? `<div class="callout">${lang('期刊展示平台管理端仅支持 PC 端，请使用电脑浏览器打开。', 'Administration is available on desktop only.')}</div>` : body}</div></div>`;
 }
 function adminJournals() {
-  return `${workTitle(lang('期刊列表', 'Journals'), btn('addJ', icon('Plus', 17) + lang('新增期刊', 'New journal')), lang('「官网展示」与「接受投稿」分别控制。已有论文的期刊只能封存，不能删除。', 'Website visibility and submissions are controlled separately. Journals with articles can be archived, not deleted.'))}<div class="paper-list panel-list">${journals.map((j) => `<div class="between"><div class="grow"><h3>${esc(j.name)}</h3><p class="muted">${esc(j.code)} · ${esc(j.subject)}${j.issn ? ' · ISSN ' + esc(j.issn) : ''}</p></div><div class="row">${j.archived ? `<span class="badge">${lang('已封存', 'Archived')}</span>` : `<span class="badge ${j.live ? 'green' : ''}">${j.live ? lang('已展示', 'Published') : lang('草稿', 'Draft')}</span><span class="badge ${j.open ? 'blue' : 'amber'}">${j.open ? lang('收稿中', 'Open') : lang('暂停收稿', 'Paused')}</span>`}</div>${btn('editJ:' + j.id, lang('编辑', 'Edit'), 'btn outline sm')}</div>`).join('')}</div>`;
-}
-function editJ(index) {
-  const j = journals[index] || {};
-  const check = (name, t) =>
-    `<label class="check"><input type="checkbox" name="${name}" ${j[name] ? 'checked' : ''}>${t}</label>`;
-  const hasArticles = articles.some((a) => a.j === index);
-  modal(
-    lang('期刊信息', 'Journal information'),
-    `<form class="stack" data-form="editJ" data-index="${index}">${input(lang('英文刊名', 'Journal name'), 'name', j.name, '', 'required')}<div class="two">${input(lang('简称', 'Abbreviation'), 'code', j.code, 'JMS', 'required')}${input(lang('公开短路径', 'URL path'), 'slug', j.slug ?? (j.code || '').toLowerCase(), 'jms')}</div><div class="two">${input(lang('学科', 'Subject'), 'subject', j.subject, '', 'required')}${input('ISSN', 'issn', j.issn)}</div>${input(lang('编辑部联系邮箱', 'Editorial office email'), 'email', j.email, 'editor@example.org', 'type="email"')}${area(lang('期刊简介', 'Description'), 'desc', j.desc, '', 'required')}${area(lang('编委（每行：职务 | 姓名 | 机构 | 国家或地区）', 'Editorial board (one per line: Role | Name | Institution | Country)'), 'board', j.board ?? defaultBoard)}${check('live', lang('在官网展示', 'Publish on website'))}${check('open', lang('接受新投稿', 'Accept submissions'))}${check('featured', lang('首页推荐（最多展示三本）', 'Feature on home page (up to three)'))}<p class="muted small">${lang('修改公开短路径后，旧地址自动跳转。暂停收稿后，已发表论文仍可阅读，在审稿件继续处理。', 'Changing the URL path keeps a redirect from the old address. Pausing submissions keeps published articles available and in-progress manuscripts in process.')}</p><div class="between">${journals[index] && !j.archived ? btn('archiveJ:' + index, lang('封存期刊', 'Archive journal'), 'textbtn danger-text') : '<span></span>'}<button class="btn">${lang('保存更改', 'Save changes')}</button></div>${hasArticles ? `<p class="muted small">${lang('该期刊已有论文，不支持删除。', 'This journal has published articles and cannot be deleted.')}</p>` : ''}</form>`,
-  );
+  return `${workTitle(lang('期刊列表', 'Journals'), btn('addJ', icon('Plus', 17) + lang('新增期刊', 'New journal')), lang('「官网展示」与「接受投稿」分别控制。点「编辑」进入期刊编辑页，维护封面、横幅、栏目、推荐论文与编委，预览后发布。已有论文的期刊只能封存，不能删除。', 'Website visibility and submissions are controlled separately. Edit opens the journal page editor: cover, banner, menu, recommended articles and board, published after preview. Journals with articles can be archived, not deleted.'))}<div class="paper-list panel-list">${journals.map((j) => `<div class="between"><div class="grow"><h3>${esc(j.name)}</h3><p class="muted">${esc(j.code)} · ${esc(j.subject)}${j.issn ? ' · ISSN ' + esc(j.issn) : ''}</p></div><div class="row">${j.archived ? `<span class="badge">${lang('已封存', 'Archived')}</span>` : `<span class="badge ${j.live ? 'green' : ''}">${j.live ? lang('已展示', 'Published') : lang('草稿', 'Draft')}</span><span class="badge ${j.open ? 'blue' : 'amber'}">${j.open ? lang('收稿中', 'Open') : lang('暂停收稿', 'Paused')}</span>`}${jDrafts[j.id] && JSON.stringify(jDrafts[j.id]) !== JSON.stringify(cloneJ(j)) ? `<span class="badge amber">${lang('有未发布修改', 'Unpublished changes')}</span>` : ''}</div>${btn('editJ:' + j.id, lang('编辑', 'Edit'), 'btn outline sm')}</div>`).join('')}</div>`;
 }
 function adminPages() {
   return `${workTitle(lang('网站内容', 'Website content'), link('', lang('查看官网 ', 'View website ') + jump, 'btn outline'), lang('在固定模板内开关首页模块、调整顺序，并维护作者须知与政策页面。隐藏模块不会删除内容。', 'Turn home page modules on or off, reorder them and maintain the author and policy pages. Hidden modules keep their content.'))}
@@ -167,7 +161,7 @@ function pageEditor(slug) {
 let setJ = 1;
 function adminSettings() {
   const c = cfg(setJ);
-  return `${workTitle(lang('投稿与评审设置', 'Submission and review settings'), '', lang('规则变更只作用于新进入该阶段的稿件，正在进行的审稿任务不会被改写。', 'Changes apply only to manuscripts entering a stage afterwards; reviews in progress are not changed.'))}<form class="panel stack settings-form" data-form="settings"><label class="field">${lang('期刊', 'Journal')}<select id="set-j">${journals.map((j) => opt(j.id, j.name, setJ)).join('')}</select></label>${input(lang('文章类型（逗号分隔）', 'Article types (comma-separated)'), 'types', c.types, '', 'required')}<div class="two">${input(lang('允许的文件格式', 'Allowed file formats'), 'formats', c.formats)}${input(lang('单个文件上限（MB）', 'Maximum file size (MB)'), 'maxSize', c.maxSize, '', 'type="number" min="1"')}</div><div class="two">${input(lang('邀请回复期限（天）', 'Days to reply to an invitation'), 'reply', c.reply, '', 'type="number" min="3" required')}${input(lang('审稿期限（天）', 'Days to submit a review'), 'review', c.review, '', 'type="number" min="1" required')}</div><div class="two">${input(lang('常规录用最低意见份数', 'Minimum reports before acceptance'), 'min', c.min, '', 'type="number" min="2" required')}<label class="field">${lang('决定签发角色', 'Who signs decisions')}<select name="signer">${['Editor-in-chief', 'Authorized editors'].map((v) => opt(v, lang(v === 'Editor-in-chief' ? '主编' : '授权编辑', v), c.signer)).join('')}</select></label></div><label class="field">${lang('匿名制度', 'Peer review model')}<input value="${lang('单匿名（已确认）：专家可见作者，作者不可见专家', 'Single-anonymous (confirmed)')}" disabled></label>${ruleFields(c)}<fieldset class="stack"><legend>${lang('投稿必填声明', 'Required declarations')}</legend>${declarations.map(([k, t]) => `<label class="check"><input type="checkbox" name="decl" value="${k}" ${c.decl.includes(k) ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="actions end"><button class="btn">${lang('保存设置', 'Save settings')}</button></div></form>`;
+  return `${workTitle(lang('投稿与评审设置', 'Submission and review settings'), '', lang('规则变更只作用于新进入该阶段的稿件，正在进行的审稿任务不会被改写。', 'Changes apply only to manuscripts entering a stage afterwards; reviews in progress are not changed.'))}<form class="panel stack settings-form" data-form="settings"><label class="field">${lang('期刊', 'Journal')}<select id="set-j">${journals.map((j) => opt(j.id, j.name, setJ)).join('')}</select></label>${input(lang('文章类型（逗号分隔）', 'Article types (comma-separated)'), 'types', c.types, '', 'required')}<div class="two">${input(lang('允许的文件格式', 'Allowed file formats'), 'formats', c.formats)}${input(lang('单个文件上限（MB）', 'Maximum file size (MB)'), 'maxSize', c.maxSize, '', 'type="number" min="1"')}</div>${input(lang('征稿中的专刊（逗号分隔，作者投稿时选择）', 'Open special issues (comma-separated; authors choose one when submitting)'), 'specials', c.specials || '', 'Thermal Materials 2027, Architected Metals')}<div class="two">${input(lang('邀请回复期限（天）', 'Days to reply to an invitation'), 'reply', c.reply, '', 'type="number" min="3" required')}${input(lang('审稿期限（天）', 'Days to submit a review'), 'review', c.review, '', 'type="number" min="1" required')}</div><div class="two">${input(lang('常规录用最低意见份数', 'Minimum reports before acceptance'), 'min', c.min, '', 'type="number" min="2" required')}<label class="field">${lang('决定签发角色', 'Who signs decisions')}<select name="signer">${['Editor-in-chief', 'Authorized editors'].map((v) => opt(v, lang(v === 'Editor-in-chief' ? '主编' : '授权编辑', v), c.signer)).join('')}</select></label></div><label class="field">${lang('匿名制度', 'Peer review model')}<input value="${lang('单匿名（已确认）：专家可见作者，作者不可见专家', 'Single-anonymous (confirmed)')}" disabled></label>${ruleFields(c)}<fieldset class="stack"><legend>${lang('投稿必填声明', 'Required declarations')}</legend>${declarations.map(([k, t]) => `<label class="check"><input type="checkbox" name="decl" value="${k}" ${c.decl.includes(k) ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="actions end"><button class="btn">${lang('保存设置', 'Save settings')}</button></div></form>`;
 }
 const roleNames = {
   'Editor-in-chief': '主编',

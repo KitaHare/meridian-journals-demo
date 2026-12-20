@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="src/desk.css" />
     <link rel="stylesheet" href="src/more.css" />
     <link rel="stylesheet" href="src/release.css" />
+    <link rel="stylesheet" href="src/update.css" />
   </head>
   <body>
     <template id="guide-content"
@@ -57,11 +58,11 @@
           <li>
             <strong>期刊管理</strong>：点击右上角
             <strong>English / 中文</strong>
-            切换语言。分为期刊、网站内容、投稿与评审设置、人员与角色、邮件与日志、审稿人候选库、提醒日历和配置快照。
+            切换语言。分为期刊、网站内容、作者指南、投稿与评审设置、人员与角色、审稿人候选库、历史论文导入、邮件与存储、日志、提醒日历和数据备份。
           </li>
           <li>
             <strong>移动端</strong
-            >：顶部「移动端」以手机框展示官网读者端（全功能）和投审稿系统手机端（作者补件、专家评审、编辑催审、出版查看）。每个框都可操作。
+            >：顶部「移动端」以手机框展示官网读者端（全功能）和投审稿系统手机端（作者补件、作者指南、审稿邀请、专家评审、编辑催审、出版查看）。每个框都可操作。
           </li>
         </ol>
         <h2>建议走一遍</h2>
@@ -80,18 +81,37 @@
             Retry；发布后在历史中可归卷期、更正（生成新版本）或撤回。
           </li>
         </ul>
-        <h2>本版新增</h2>
-        <p>
-          编辑工作台的 Process manuscripts 集中展示稿件、审稿、账单、校样及出版进度。点稿号查看详情。可从
-          Editorial board 邀请编委，也能手动邀请外部专家。顶部可切换中英文。
-        </p>
-        <p>
-          在作者工作台打开已录用的
-          JMS-2026-009，可演示账单、减免、付款及校样。出版工作台可预览并模拟发布。支付与出版默认分开，期刊管理中可设置是否要求先结清账单。演示不收款、不发邮件，请勿使用真实密码或银行卡信息。
-        </p>
+        <h2>本版新增（2026-12-20）</h2>
+        <ul>
+          <li>
+            <strong>投稿</strong>：作者工作台 Author Guidelines 先选期刊再看须知、格式和政策，可下载模板；指南在期刊管理「作者指南」按刊维护。投稿时选择投稿渠道（专刊征稿需选专刊），研究方向和通讯地址为选填。
+          </li>
+          <li>
+            <strong>我的稿件</strong>：搜索、细分状态（撤稿申请待处理与已撤稿分开）、多条件组合筛选。Contact editor
+            发送英文邮件给编辑部，自动带入稿号、标题和作者联系方式。
+          </li>
+          <li>
+            <strong>编辑</strong>：邀审、决定和流程页可按作者姓名搜索，决定结果与当前进度组合筛选。编委邀审使用编委真实邮箱，并排除其本人署名的稿件。已提交的评审可重开更正，原报告与更正记录都会保留。
+          </li>
+          <li>
+            <strong>审稿人</strong>：专家详情中 Open invitation email 可预览邀请邮件并打开邀请链接，用受邀邮箱登录后接受；首次接受即开通审稿人身份。
+          </li>
+          <li>
+            <strong>出版</strong>：按邮箱添加作者，一位作者可关联多个机构，上标自动生成。不再录入全文，文章页保留摘要和 PDF 阅读。
+          </li>
+          <li>
+            <strong>期刊管理</strong>：更换封面、Logo、横幅，栏目改名与排序，推荐论文，编委照片与简介；服务与合作页面的联系邮箱、链接、正文和顺序；英文邮件模板；发信邮箱与对象存储示例参数；历史论文批量导入与查重；卷期按年份筛选。官网、编辑工作台和移动端补全中英文。
+          </li>
+        </ul>
+        <h2>已确定的规则</h2>
+        <ul>
+          <li>作者首次正式投稿后进入审稿人候选库；首次接受审稿邀请后才获得审稿人身份。</li>
+          <li>数据库每周备份一次，保留最近两次成功备份。管理员主动备份接口待定。</li>
+          <li>不做在线排版、站内留言及即时聊天。</li>
+        </ul>
         <h2>演示数据</h2>
         <p>
-          期刊、论文、人物和封面均为示例。投稿、催审及发布仅在当前标签页模拟，不会发邮件或对外发布。刷新页面会重置演示数据。上传文件时请使用测试材料。
+          期刊、论文、人物和封面均为示例。投稿、催审及发布仅在当前标签页模拟，不会发邮件或对外发布。刷新页面会重置演示数据。上传文件时请使用测试材料。邮件与存储只填示例参数，请勿填写真实密码或密钥。
         </p>
       </section></template
     >
@@ -110,6 +130,11 @@
     <script src="src/workflow.js"></script>
     <script src="src/billing.js"></script>
     <script src="src/schedule.js"></script>
+    <script src="src/guides.js"></script>
+    <script src="src/reviewers.js"></script>
+    <script src="src/people.js"></script>
+    <script src="src/manage.js"></script>
+    <script src="src/imports.js"></script>
     <script src="src/actions.js"></script>
     <script src="src/app.js"></script>
   </body>

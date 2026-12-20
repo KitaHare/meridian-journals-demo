@@ -1,72 +1,111 @@
 // 导航与栏目。正文、科研题名、作者署名保留原文，界面术语单独翻译。
-const sitePages = {
-  company: [
-    'Our company',
-    'Meridian Scientific Press publishes open access journals across the life, physical and computational sciences.',
-    'Explore subject collections or browse all journals to find research and submission guidance.',
-  ],
-  people: [
-    'Key Personnel',
-    'Editorial and publishing teams',
-    'Editors oversee peer review and research integrity. Production editors prepare the version of record and coordinate corrections. Each journal lists its own editorial board.',
-  ],
-  careers: [
-    'Careers',
-    'Editorial and publishing opportunities',
-    'There are no open positions in this demo. Explore the work of journal editors and production specialists in our submission center.',
-  ],
-  policies: [
-    'Policies',
-    'Peer review and publication ethics',
-    'Our policies describe single-anonymous peer review, reporting standards and the process for correcting the published record.',
-  ],
-  contact: [
-    'Contact Us',
-    'Find the right editorial office',
-    'For a manuscript question, open My submissions and select Contact editor. Include your manuscript number so the office can locate the right record.',
-  ],
-  editing: [
-    'Language Editing',
-    'Clarity without changing the science',
-    'Prepare a clean, editable manuscript with consistent terminology, defined abbreviations and marked passages that need editorial attention.',
-  ],
-  layout: [
-    'Layout & Production',
-    'From accepted manuscript to proof',
-    'Typesetting brings text, references, tables and artwork into the journal style. The corresponding author checks the proof before final publication.',
-  ],
-  graphics: [
-    'Graphic Abstracts',
-    'A visual summary of one finding',
-    'Use one central figure, readable labels and a clear connection between methods and results. Include credits and permissions for reused artwork.',
-  ],
-  video: [
-    'Video Abstracts',
-    'Research in motion',
-    'Build a short narrative around the research question, method and conclusion. Provide a transcript, captions and media rights information.',
-  ],
-  membership: [
-    'Journal Membership',
-    'Work with a journal',
-    'Explore active journals, research areas and editorial boards to find a publication that matches your expertise.',
-  ],
-  strategic: [
-    'Strategic Collaborators',
-    'Publishing partnerships',
-    'Academic societies, universities and editorial teams can combine their subject expertise with editorial workflows and publishing services.',
-  ],
-  conferences: [
-    'Conference Partnership',
-    'Connect meetings with scholarly publishing',
-    'Plan a collection around a meeting theme and identify potential guest editors. Conference papers follow the journal’s normal review and ethics process.',
-  ],
+// 官网栏目内容：标题、导语、正文与联系邮箱由管理端「网站内容」维护（固定模板，不含在线下单或申请）。
+const sitePages = Object.fromEntries(
+  Object.entries({
+    company: [
+      'Our company',
+      'Meridian Scientific Press publishes open access journals across the life, physical and computational sciences.',
+      'Explore subject collections or browse all journals to find research and submission guidance.',
+    ],
+    people: [
+      'Key Personnel',
+      'Editorial and publishing teams',
+      'Editors oversee peer review and research integrity. Production editors prepare the version of record and coordinate corrections. Each journal lists its own editorial board.',
+    ],
+    careers: [
+      'Careers',
+      'Editorial and publishing opportunities',
+      'There are no open positions in this demo. Explore the work of journal editors and production specialists in our submission center.',
+    ],
+    policies: [
+      'Policies',
+      'Peer review and publication ethics',
+      'Our policies describe single-anonymous peer review, reporting standards and the process for correcting the published record.',
+    ],
+    contact: [
+      'Contact Us',
+      'Find the right editorial office',
+      'For a manuscript question, open My submissions and select Contact editor. Your message is sent by email to the journal’s editorial office with your manuscript number, title and contact details.',
+      'office@example.org',
+    ],
+    editing: [
+      'Language Editing',
+      'Clarity without changing the science',
+      'Prepare a clean, editable manuscript with consistent terminology, defined abbreviations and marked passages that need editorial attention.',
+      'services@example.org',
+    ],
+    layout: [
+      'Layout & Production',
+      'From accepted manuscript to proof',
+      'Typesetting brings text, references, tables and artwork into the journal style. The corresponding author checks the proof before final publication.',
+      'services@example.org',
+    ],
+    graphics: [
+      'Graphic Abstracts',
+      'A visual summary of one finding',
+      'Use one central figure, readable labels and a clear connection between methods and results. Include credits and permissions for reused artwork.',
+      'services@example.org',
+    ],
+    video: [
+      'Video Abstracts',
+      'Research in motion',
+      'Build a short narrative around the research question, method and conclusion. Provide a transcript, captions and media rights information.',
+      'services@example.org',
+    ],
+    membership: [
+      'Journal Membership',
+      'Work with a journal',
+      'Explore active journals, research areas and editorial boards to find a publication that matches your expertise.',
+      'partnerships@example.org',
+    ],
+    strategic: [
+      'Strategic Collaborators',
+      'Publishing partnerships',
+      'Academic societies, universities and editorial teams can combine their subject expertise with editorial workflows and publishing services.',
+      'partnerships@example.org',
+    ],
+    conferences: [
+      'Conference Partnership',
+      'Connect meetings with scholarly publishing',
+      'Plan a collection around a meeting theme and identify potential guest editors. Conference papers follow the journal’s normal review and ethics process.',
+      'partnerships@example.org',
+    ],
+  }).map(([k, [title, heading, intro, email = '']]) => [k, { title, heading, intro, email }]),
+);
+// 下拉菜单中各页面的顺序（管理端可上下移动）。
+const siteMenus = {
+  services: ['editing', 'layout', 'graphics', 'video'],
+  collaborations: ['membership', 'strategic', 'conferences'],
+  about: ['company', 'people', 'careers', 'policies', 'contact'],
 };
+// Strategic Collaborators：合作优势 5 项与服务内容 6 个固定版块。链接可填站内路径（如 info/layout）或 https 外链。
+const strategic = {
+  values: [
+    ['Editorial expertise', 'Subject editors and reviewers matched to each journal’s scope.'],
+    ['Quality control', 'Technical checks, similarity screening and documented decisions.'],
+    ['Confidential review', 'Single-anonymous peer review with confidential comments to editors.'],
+    ['Digital publishing', 'Article pages, DOI links and PDF reading on desktop and mobile.'],
+    ['Dedicated support', 'One contact for editorial, production and publishing questions.'],
+  ].map(([title, text]) => ({ title, text })),
+  services: [
+    ['Journal Publishing Services', 'Peer review and editorial workflows for scholarly societies.', 'info/membership'],
+    ['Publishing Consultation', 'Scope, editorial structure and publication policies.', 'info/contact'],
+    ['Submission Management System', 'Coordinated submissions, review and revision rounds.', 'desk/author'],
+    ['Digital Publishing Platform', 'Article metadata, abstracts and PDF reading online.', 'articles'],
+    ['Journal Hosting Services', 'A dedicated home for each journal, volume and issue.', 'journals'],
+    ['Layout & Production Services', 'Typesetting, proof review and publication-ready files.', 'info/layout'],
+  ].map(([title, text, link]) => ({ title, text, link, on: true })),
+};
+const siteLink = (to, label, cls = 'link') =>
+  /^https?:\/\//.test(to)
+    ? `<a class="${cls}" href="${esc(to)}" target="_blank" rel="noopener">${label}</a>`
+    : link(String(to || '').replace(/^#?\/?/, ''), label, cls);
 let readerChinese = false,
   editorChinese = false;
 const localized = (key) =>
   key === 'desk'
     ? route[1] === 'editor' && editorChinese
-    : !['design', 'mobile', 'preview', 'admin'].includes(key) && readerChinese;
+    : !['design', 'mobile', 'preview', 'admin', 'invitation', 'preview-journal'].includes(key) && readerChinese;
 const languageButton = () =>
   btn(
     'uiLanguage',
@@ -374,15 +413,212 @@ const words = {
   'Title A–Z': '按标题排序',
   'Academic editors': '学术编辑',
 };
+// 1220 补充：官网、编辑工作台（含弹窗、提示）新增界面文字。期刊名、论文标题、人名、机构、正文与邮件保持原文。
+for (const [k, v] of Object.entries({
+  'Author Guidelines': '作者指南',
+  'Author Guidelines · Submission Center': '作者指南 · 投审稿系统',
+  'Open in the Submission Center': '在投审稿系统中打开',
+  'Recommended articles': '推荐论文',
+  'Submissions paused': '暂停收稿',
+  'New submissions are paused. Published articles and the author guidelines remain available.': '暂停接收新投稿。已发表论文和作者指南仍可查阅。',
+  Prototype: '原型',
+  'Sample content': '示例内容',
+  Year: '年份',
+  Volume: '卷',
+  'All volumes': '全部卷',
+  'Editorial office': '编辑部',
+  'Email us': '发送邮件',
+  Contact: '联系',
+  'Learn more': '了解更多',
+  '† These authors contributed equally to this work.': '† 共同第一作者。',
+  '* Corresponding author.': '* 通讯作者。',
+  'The full text, equations and figures are available in the PDF.': '全文、公式与图表请阅读 PDF。',
+  'This journal has a new address. You have been redirected.': '该期刊地址已更新，已为您跳转。',
+  'Research article': '研究论文',
+  'Review article': '综述',
+  Methods: '方法',
+  'Short communication': '短篇通讯',
+  Notifications: '通知',
+  'System notifications only. Questions to the editorial office are sent by email.': '仅显示系统通知。向编辑部咨询请使用邮件。',
+  'Review received': '收到评审意见',
+  'Recent notifications from this session': '本次会话的近期通知',
+  'Demo only': '仅演示',
+  'No emails are sent.': '不发送真实邮件。',
+  'no email is sent': '不发送邮件',
+  'Editor account (demo)': '编辑账号（演示）',
+  'Associate editor': '副主编',
+  'Editorial board member': '编委',
+  'Guest editor': '客座编辑',
+  'Withdrawal requested': '撤稿申请待处理',
+  Withdrawn: '已撤稿',
+  'Decision result': '处理结果',
+  'All results': '全部结果',
+  'Decision drafts': '决定草稿',
+  'Decision draft': '决定草稿',
+  Revision: '返修',
+  Production: '出版中',
+  Paid: '已付款',
+  Proofed: '已校样',
+  'Search by manuscript ID, title or author': '按稿号、标题或作者搜索',
+  'Assigned to me': '我负责的',
+  'Show all': '显示全部',
+  'showing all manuscripts in your journals': '显示所负责期刊的全部稿件',
+  'showing manuscripts you handle': '仅显示我负责的稿件',
+  Unassigned: '未分配',
+  'Invitations go to the email held in the board record. Manuscripts the member authored are not offered.': '邀审邮件发送到编委资料中登记的邮箱；该编委本人署名的稿件不会出现在可选列表中。',
+  'No email on record': '未登记邮箱',
+  'add one in Admin › Journals before inviting': '请先在管理后台「期刊」中补充',
+  'Invitation email ·': '邀审邮箱 ·',
+  'From the board record. The reviewer workspace opens when this email accepts.': '邮箱来自编委资料。该邮箱接受邀请后即开通审稿工作台。',
+  'Continue to invitation': '继续填写邀请',
+  'already invited': '已邀请',
+  'Select a manuscript': '选择稿件',
+  'No manuscripts available': '暂无可选稿件',
+  Candidate: '候选人',
+  'Same name · different email': '同名不同邮箱',
+  'Internal use only. Being in the pool does not make someone a reviewer; invitations are sent from a manuscript and accepted with the invited email.': '仅供内部使用。入库不等于成为审稿人：需从具体稿件发出邀请，并由本人用受邀邮箱接受。',
+  'Research area not provided': '未填写研究方向',
+  'Research area': '研究方向',
+  'Not provided by the author': '作者未填写',
+  'has accepted an invitation': '已接受过邀请',
+  'no accepted invitation yet': '尚未接受邀请',
+  'Awaiting approval to invite': '待批准后可邀审',
+  Phone: '电话',
+  Email: '邮箱',
+  'Initial checks, invitations and decisions are completed on desktop.': '初审、邀审和决定请在电脑端完成。',
+  'Recommended initial shortlist: four or more candidates. Verify the editor-in-chief’s approval before sending.': '建议首轮至少列出四位候选人。发送前请确认主编已批准。',
+  'Reviewer names and confidential comments are never included.': '决定信不包含专家姓名和保密意见。',
+  'Draft your decision letter…': '撰写决定信…',
+  'To: corresponding author': '收件人：通讯作者',
+  'Reviewer identities and confidential comments are not included.': '不包含专家身份和保密意见。',
+  'You are acting as handling editor. Switch to editor-in-chief on the Decisions page to sign.': '当前以责任编辑身份操作。如需签发，请在「决定」页切换为主编。',
+  'comments to the author': '给作者的意见',
+  'Reopen for correction': '重开以更正',
+  'Cancel reopening': '撤销重开',
+  Reopened: '已重开',
+  'Reopened for correction': '已重开待更正',
+  'corrected after reopening': '重开后已更正',
+  'Corrected report': '更正后的报告',
+  'Correction record': '更正记录',
+  Reason: '原因',
+  'Original recommendation': '原推荐意见',
+  'Original comments to the author': '原给作者的意见',
+  'Reopen a submitted review': '重开已提交的评审',
+  'Reason for reopening': '重开原因',
+  'Resubmit by': '重交期限',
+  'Reopen review': '重开评审',
+  'The reviewer can edit and resubmit the report. The original report, this reason and the resubmission are kept in the record. The report does not count towards the decision until it is resubmitted.':
+    '专家可修改并重交报告。原报告、重开原因和重交记录都会保留。重交前该报告不计入决定所需意见。',
+  'e.g. The report refers to the wrong figure; please correct comments to the author.': '例如：报告引用的图号有误，请更正给作者的意见。',
+  'A reopened review is awaiting resubmission. Wait for it or cancel the reopening first.': '有评审已重开、等待重交。请等待重交或先撤销重开。',
+  'This report cannot be reopened.': '该报告无法重开。',
+  'Open invitation email': '查看邀请邮件',
+  'Email preview': '邮件预览',
+  'Open the invitation link': '打开邀请链接',
+  From: '发件人',
+  To: '收件人',
+  Subject: '主题',
+  Source: '投稿渠道',
+  'Direct submission': '直接投稿',
+  'Invited by an editor': '编辑约稿',
+  'Special issue call for papers': '专刊征稿',
+  'Transferred from another journal': '他刊转投',
+  'Special issue': '专刊',
+  'Editorial board': '编委会',
+  'This member cannot review this manuscript.': '该编委不能评审此稿件。',
+  'Add an email for this member first.': '请先为该编委补充邮箱。',
+  'Correspondence address': '通讯地址',
+  'Not provided': '未填写',
+  'Journal or subject': '期刊或学科',
+  'Select an active manuscript first.': '请先选择进行中的稿件。',
+  'Select an active manuscript and decision.': '请选择进行中的稿件和决定。',
+  'An exception requires a written reason and approval by the editor-in-chief.': '例外处理需填写书面理由并经主编批准。',
+  'Two independent reports are needed before an external-review decision.': '外审决定前需至少两份独立评审意见。',
+  'Enter name, email and institution for the new reviewer.': '请填写新专家的姓名、邮箱和机构。',
+  'Select or enter at least one person.': '请至少选择或填写一位专家。',
+  'Check for an author, duplicate or existing invitation.': '请检查是否为本稿作者、重复或已邀请。',
+  'Check the reply date and review deadline.': '请检查回复期限和审稿截止日期。',
+  'Extension limit reached.': '已达延期上限。',
+  'Two reviewers accepted · remaining invitations cancelled': '两位专家已接审 · 其余邀请已取消',
+  'Decision draft saved · Not issued': '决定草稿已保存 · 尚未签发',
+  'Choose a decision first.': '请先选择决定。',
+  'Returned to the author · same manuscript number': '已退回作者 · 稿号不变',
+  'Withdrawal confirmed': '已确认撤稿',
+  'added to the production queue': '已进入出版队列',
+  'email recorded': '邮件已记录',
+  'On hold': '暂缓',
+  'Assign editor': '分配编辑',
+  'Remind author': '提醒作者',
+  'Review response': '查看返修回复',
+}))
+  words[k] ??= v;
+// 带数字、日期或姓名的文字按规则翻译。
+const labelRules = [
+  [/^(\d+) journals?$/, '$1 本期刊'],
+  [/^(\d+) articles?$/, '$1 篇论文'],
+  [/^Volume (\d+), Issue (\d+)$/, '第 $1 卷第 $2 期'],
+  [/^Volume (\d+)$/, '第 $1 卷'],
+  [/^© The authors (\d{4}) ·$/, '© 作者 $1 ·'],
+  [/^Last updated (.+)$/, '更新于 $1'],
+  [/^(\d+) of (\d+) reports$/, '$1 / $2 份意见'],
+  [/^(\d+) reports?$/, '$1 份意见'],
+  [/^Round V(\d+)$/, '第 $1 轮（V$1）'],
+  [/^V(\d+) submitted$/, 'V$1 已提交'],
+  [/^Activity log \((\d+)\)$/, '活动记录（$1）'],
+  [/^Signed in as (.+)$/, '当前账号：$1'],
+  [/^(.+) \(you\)$/, '$1（我）'],
+  [/^Default: (\d+) days$/, '默认 $1 天'],
+  [/^Reviewer (\d+)$/, '专家 $1'],
+  [/^Decision: (.+)$/, (m, x) => '决定：' + (words[x] || x)],
+  [/^Submitted articles \((\d+)\)$/, '历次投稿（$1）'],
+  [/^report submitted (.+)$/, '报告提交于 $1'],
+  [/^resubmit by (.+)$/, '请于 $1 前重交'],
+  [/^(\d+) reopenings?$/, '重开 $1 次'],
+  [/^Original report submitted (.+)$/, '原报告提交于 $1'],
+  [/^reopened (.+) by (.+)$/, '$2 于 $1 重开'],
+  [/^Resubmitted (.+)$/, '重交于 $1'],
+  [/^(\d+) submitted reports?\. At least (\d+) independent reports are required for acceptance\.$/, '已提交 $1 份意见。录用至少需要 $2 份独立意见。'],
+  [/^A reviewer submitted a report for (.+)\.$/, '专家已提交 $1 的评审意见。'],
+  [/^I have checked this email belongs to (.+)\.$/, '已核实该邮箱属于 $1。'],
+  [/^not offered: (.+) is an author$/, '不可选：$1 是该稿作者'],
+  [/^(\d+) candidates? awaiting approval by the journal (?:are|is) not shown\.$/, '$1 位候选人待期刊批准，暂不显示。'],
+  [/^No reply: remind after 48 h, close after (\d+) days\. Unless overridden, reports are due (\d+) days from acceptance\. Reminders: −7, −2 and due day\.$/, '未回复：48 小时后提醒，$1 天后关闭。未另设截止日时，评审意见在接受后 $2 天内提交；截止前 7 天、2 天及当天提醒。'],
+  [/^Another person with the same name and a different email is stored separately: (.+)$/, '库中另有同名人员（邮箱不同），按不同人员保存：$1'],
+  [/^Review reopened · (.+) can correct and resubmit$/, '已重开评审 · $1 可更正并重交'],
+  [/^(\d+) invitations? recorded$/, '已记录 $1 份邀请'],
+  [/^A reminder to (.+) was just sent\. It will not be sent twice\.$/, '刚已向 $1 发送提醒，不会重复发送。'],
+  [/^Reminder recorded for ([^·]+)$/, '已记录对 $1 的提醒'],
+  [/^Reviewer role enabled for (.+)$/, '已为 $1 开通审稿人身份'],
+  [/^At least (\d+) reports are required to accept\.$/, '录用至少需要 $1 份评审意见。'],
+  [/^Decision issued$/, '决定已签发'],
+  [/^Files received$/, '已收到补交文件'],
+];
+function translateOne(s) {
+  if (Object.hasOwn(words, s)) return words[s];
+  for (const [re, to] of labelRules) if (re.test(s)) return s.replace(re, to);
+  return null;
+}
 function translateLabel(t) {
-  if (Object.hasOwn(words, t.trim())) return t.replace(t.trim(), words[t.trim()]);
+  const core = t.trim();
+  if (!core) return t;
+  let out = translateOne(core);
+  // 「稿号 · 状态 · 人名」这类组合文字：逐段翻译，内容段保持原文。
+  if (out == null && core.includes(' · ')) {
+    const parts = core.split(' · '),
+      tr = parts.map((x) => (x.startsWith('· ') ? x : translateOne(x.trim()) ?? x));
+    if (tr.some((x, i) => x !== parts[i])) out = tr.join(' · ');
+  }
+  if (out == null && core.startsWith('· ')) {
+    const x = translateLabel(core.slice(2));
+    if (x !== core.slice(2)) out = '· ' + x;
+  }
+  if (out != null) return t.replace(core, out);
   return t
     .replace(/^Report submitted /, '报告提交于 ')
     .replace('Review due ', '审稿期限 ')
     .replace('Reply by ', '回复期限 ')
     .replace('reminders at −7, −2 and due day', '提前 7 天、2 天及当天提醒')
     .replace('Cancelled automatically after two reviewers accepted', '两位专家接受后自动取消')
-    .replace(/^Activity log/, '活动记录')
     .replace(/^Reviewer invitations ·/, '审稿邀请 ·')
     .replace(/^(\d+) of (\d+)$/, '$1 / $2')
     .replace(
@@ -411,37 +647,40 @@ function localize(el) {
   $$('[placeholder]', el).forEach((t) => (t.placeholder = translateLabel(t.placeholder)));
 }
 function header() {
-  const item = (k) => link('info/' + k, sitePages[k][0], '');
+  const item = (k) => link('info/' + k, esc(sitePages[k].title), '');
   const menu = (t, body) =>
-    `<div class="pop-wrap">${btn('popover', t + down, 'nav-toggle', 'aria-expanded="false"')}<div class="pop">${body}</div></div>`;
+    `<div class="pop-wrap">${btn('popover', esc(t) + ' ' + down, 'nav-toggle', 'aria-expanded="false"')}<div class="pop">${body}</div></div>`;
   const policyLinks = policyPages
     .filter((x) => !['ethics', 'review'].includes(x.slug))
     .map((x) => link('authors/' + x.slug, icon(x.ico, 16) + esc(x.title), ''))
     .join('');
+  const m = brand.menu;
   const items =
-    link('journals', 'Journals', '') +
-    link('articles', 'Articles', '') +
+    link('journals', esc(m.journals), '') +
+    link('articles', esc(m.articles), '') +
     menu(
-      'For authors ',
-      policyLinks +
+      m.authors,
+      link('desk/author/guidelines', icon('BookOpenText', 16) + 'Author Guidelines', '') +
+        policyLinks +
         '<hr class="pop-rule">' +
         link('desk/author', 'Submission center ' + jump, '') +
         btn('choose', 'Start a submission', ''),
     ) +
-    link('authors/charges', 'Open Access', '') +
-    menu('Services ', ['editing', 'layout', 'graphics', 'video'].map(item).join('')) +
-    menu('Collaborations ', ['membership', 'strategic', 'conferences'].map(item).join('')) +
-    menu('About ', ['company', 'people', 'careers', 'policies', 'contact'].map(item).join(''));
+    link('authors/charges', esc(m.oa), '') +
+    menu(m.services, siteMenus.services.map(item).join('')) +
+    menu(m.collaborations, siteMenus.collaborations.map(item).join('')) +
+    menu(m.about, siteMenus.about.map(item).join(''));
+  const here = route[0] === 'journal' ? resolveJournal(route[1]).j : null;
   const submit =
     route[0] === 'journal'
-      ? journals[route[1]]?.open
-        ? btn('start:' + route[1], 'Submit manuscript ' + jump, 'btn desktop')
+      ? here?.open
+        ? btn('start:' + here.id, 'Submit manuscript ' + jump, 'btn desktop')
         : ''
       : btn('choose', 'Submit manuscript ' + jump, 'btn desktop');
   return `<header class="site-head renewed"><div class="wrap between">${link('', mark, 'brand')}<div class="flex head-actions">${link('articles', icon('Search', 18) + '<span>Search</span>', 'utility')}${languageButton()}${link('desk/author', icon('UserRound', 18) + '<span>My submissions</span>', 'signin')}${submit}${btn('menu', icon('Menu', 23), 'iconbtn phone', 'aria-label="Navigation"')}</div></div><div class="site-row"><nav class="wrap" id="site-nav">${items}</nav></div></header>`;
 }
 function infoPage(id) {
-  const [name, heading, intro] = sitePages[id] || sitePages.company;
+  const page = sitePages[id] || sitePages.company;
   const links =
     id === 'policies'
       ? link('authors/review', 'Peer review process ' + arrow, 'btn') +
@@ -449,15 +688,12 @@ function infoPage(id) {
       : id === 'contact'
         ? link('desk/author', 'Contact editor ' + arrow, 'btn')
         : link('journals', 'Browse journals ' + arrow, 'btn');
-  const services = [
-    ['Journal Publishing Services', 'Peer review and editorial workflows for scholarly societies.'],
-    ['Publishing Consultation', 'Scope, editorial structure and publication policies.'],
-    ['Submission Management System', 'Coordinated submissions, review and revision rounds.'],
-    ['Digital Publishing Platform', 'Article metadata, full-text options and journal archives.'],
-    ['Journal Hosting Services', 'A dedicated home for each journal, volume and issue.'],
-    ['Layout & Production Services', 'Typesetting, proof review and publication-ready files.'],
-  ];
-  return `<main class="wrap inside">${crumb([[name]])}<div class="feature-copy"><div class="eyebrow">Meridian Scientific Press</div><h1>${name}</h1><h2>${heading}</h2><p>${intro}</p><div class="row">${links}</div></div>${id === 'strategic' ? `<h2>Why Choose Us</h2><div class="values">${['Editorial expertise', 'Quality control', 'Confidential review', 'Digital publishing', 'Dedicated support'].map((t) => `<span>${icon('Check', 16)} ${t}</span>`).join('')}</div><h2>Service Content</h2><div class="services">${services.map(([t, d]) => `<div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>` : ''}</main>`;
+  // 服务与合作页显示联系邮箱；只提供邮件联系，不含在线委托、下单或付款。
+  const contact = page.email
+    ? `<div class="contact-strip">${icon('Mail', 18)}<span>Contact <a class="link" href="mailto:${esc(page.email)}">${esc(page.email)}</a></span><a class="btn outline sm" href="mailto:${esc(page.email)}?subject=${encodeURIComponent(page.title)}">Email us</a></div>`
+    : '';
+  const cards = strategic.services.filter((s) => s.on);
+  return `<main class="wrap inside">${crumb([[page.title]])}<div class="feature-copy"><div class="eyebrow">Meridian Scientific Press</div><h1>${esc(page.title)}</h1><h2>${esc(page.heading)}</h2><p>${esc(page.intro)}</p><div class="row">${links}</div>${contact}</div>${id === 'strategic' ? `<h2>Why Choose Us</h2><div class="values">${strategic.values.map((v) => `<div><span>${icon('Check', 16)} ${esc(v.title)}</span><p class="muted small">${esc(v.text)}</p></div>`).join('')}</div><h2>Service Content</h2><div class="services">${cards.map((c) => `<div><h3>${esc(c.title)}</h3><p>${esc(c.text)}</p>${c.link ? siteLink(c.link, 'Learn more ' + arrow) : ''}</div>`).join('')}</div>` : ''}</main>`;
 }
 const scopeIncludes = (a, j) =>
   a.scope === 'All journals' ||
@@ -483,11 +719,11 @@ function ruleFields(c) {
    c.payment,
  )}
  ${selectField(
-   L('投稿作者入库', 'Author eligibility'),
+   L('候选库邀审资格（作者首次正式投稿后自动入库）', 'Inviting pool candidates (authors join after their first submission)'),
    'poolMode',
    [
-     ['auto', L('自动加入候选库', 'Automatic')],
-     ['approval', L('管理人员批准后可邀审', 'Approval required')],
+     ['auto', L('入库即可邀审', 'Can be invited right away')],
+     ['approval', L('入库后经管理人员批准才可邀审', 'Approval needed before inviting')],
    ],
    c.poolMode,
  )}
@@ -527,9 +763,6 @@ function permissionForm(i) {
   );
 }
 
-function backupPage() {
-  return `<div class="panel stack"><h2>${lang('演示数据导出', 'Demo export')}</h2><p>${lang('仅保存期刊公开目录与期刊规则的 JSON 快照。无数据库连接，不含账号、稿件和附件。', 'Exports a JSON snapshot of public journals and rules only. No database, accounts, manuscripts or files.')}</p><div>${btn('backup', icon('Download') + lang('下载配置快照', 'Download settings snapshot'))}</div></div>`;
-}
 function pageAction(op, id, i, el) {
   switch (op) {
     case 'uiLanguage':
@@ -600,14 +833,8 @@ function pageSubmit(f, d, fd) {
         return true;
       }
       Object.assign(a, { roles, role: roles[0], scope: codes.join(', ') || 'Platform' });
-      if (a === accounts[1])
-        editorJournals.splice(
-          0,
-          editorJournals.length,
-          ...journals
-            .filter((j) => roles.includes('Handling editor') && codes.includes(j.code))
-            .map((j) => j.id),
-        );
+      // 当前登录的编辑账号权限变化后，可见期刊随之更新。
+      if (a === me()) applyEditor(editorIndex);
       record('action', 'Permissions updated: ' + a.name, 'Admin');
       render(false);
       break;
