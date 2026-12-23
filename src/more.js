@@ -533,7 +533,7 @@ const pubArticle = (k) => articles.find((a) => a.id === production[k].publicId);
 function personModal(i) {
   const p = pool[i],
     all = isAdmin(),
-    L = all ? lang : (a, b) => b,
+    L = lang,
     papers = p.papers.filter((x) => all || editorJournals.includes(x.j));
   modal(
     esc(p.name),
@@ -1002,7 +1002,7 @@ function manualSearch(p, all) {
 }
 function candidateForm() {
   const all = isAdmin();
-  const L = all ? lang : (zh,en) => en;
+  const L = lang;
   const ids = all ? journals.map((_,i) => i) : editorJournals;
   modal(L('手动添加候选人','Add candidate'), `<form class="stack" data-form="candidate">
     <p class="muted small">${L('带 * 为必填项。保存后不会发送邀请。','* Required. Saving does not send an invitation.')}</p>
@@ -1022,7 +1022,7 @@ function candidateForm() {
 }
 function saveManualCandidate(f, d) {
   const all = isAdmin();
-  const L = all ? lang : (zh,en) => en;
+  const L = lang;
   const error = f.querySelector('[role=alert]');
   const j = Number(d.j);
   const profile = Object.fromEntries(['name','email','phone','org','field'].map(k=>[k,d[k].trim()]));
@@ -1037,6 +1037,7 @@ function saveManualCandidate(f, d) {
   }
   pool.push({...profile, email:normEmail(profile.email), pending:false, papers:[],
     manual:{j, titles, notes:d.notes.trim()}});
+  record('action', `Reviewer candidate added: ${profile.name} (${normEmail(profile.email)}) · ${journals[j].code}`, all ? adminName() : me().name);
   dialog.close();
   render(false);
   toast(L('候选人已添加','Candidate added'));

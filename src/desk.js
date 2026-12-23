@@ -723,7 +723,7 @@ const editorJournals = [0, 1, 2, 4];
 const editorPool = (all = false) => pool.filter((p) => all || manualVisible(p, all) || p.papers.some((x) => editorJournals.includes(x.j)));
 function poolPage(all = false) {
   const list = editorPool(all);
-  const L = all ? lang : (a, b) => b;
+  const L = lang;
   return (
     (all
       ? `<h2 class="admin-sub">${L('审稿人候选库', 'Reviewer pool')}</h2><p class="callout">${L('入库规则（已确定）：作者在首次正式投稿后自动进入对应期刊候选库，注册和保存草稿不入库。入库不等于审稿人；受邀人从邮件链接首次接受邀请后，该邮箱才获得审稿人身份。', 'Authors enter the pool after their first formal submission. Being in the pool does not make someone a reviewer; the reviewer role is added when they accept their first invitation.')}</p>`
