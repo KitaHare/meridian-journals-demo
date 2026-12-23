@@ -537,7 +537,7 @@ function personModal(i) {
     papers = p.papers.filter((x) => all || editorJournals.includes(x.j));
   modal(
     esc(p.name),
-    `<div class="stack"><p>${esc(p.org)}</p><p><small class="muted">${L('研究方向', 'Research area')}</small><br>${p.field ? esc(p.field) : `<span class="muted">${L('作者未填写', 'Not provided by the author')}</span>`}</p><p><span class="badge ${hasReviewer(p.email) ? 'green' : ''}">${hasReviewer(p.email) ? L('审稿人 · 已接受过邀请', 'Reviewer · has accepted an invitation') : L('候选人 · 尚未接受邀请', 'Candidate · no accepted invitation yet')}</span>${p.pending ? ` <span class="badge amber">${L('待批准后可邀审', 'Awaiting approval to invite')}</span>` : ''}</p>${sameName(p).length ? `<div class="callout amber">${L('库中另有同名人员，邮箱不同，按不同人员保存：', 'Another person with the same name and a different email is stored separately: ')}${sameName(p).map((x) => esc(x.email + ' · ' + x.org)).join('; ')}</div>` : ''}<div class="two contact"><div><small class="muted">${L('邮箱', 'Email')}</small><p>${esc(p.email)}</p></div><div><small class="muted">${L('电话', 'Phone')}</small><p>${esc(p.phone)}</p></div></div>${manualVisible(p, all) ? `<h4>${L('手动添加','Manual entry')} · ${esc(journals[p.manual.j].name)}</h4>
+    `<div class="stack"><p>${esc(p.org)}</p><p><small class="muted">${L('研究方向', 'Research area')}</small><br>${p.field ? esc(p.field) : `<span class="muted">${L('作者未填写', 'Not provided by the author')}</span>`}</p><p><span class="badge ${hasReviewer(p.email) ? 'green' : ''}">${hasReviewer(p.email) ? L('审稿人 · 已接受过邀请', 'Reviewer · has accepted an invitation') : L('候选人 · 尚未接受邀请', 'Candidate · no accepted invitation yet')}</span>${p.pending ? ` <span class="badge amber">${L('待批准后可邀审', 'Awaiting approval to invite')}</span>` : ''}</p>${sameName(p).length ? `<div class="callout amber">${L('库中另有同名人员，邮箱不同，按不同人员保存：', 'Another person with the same name and a different email is stored separately: ')}${sameName(p).map((x) => esc(x.email + ' · ' + x.org)).join('; ')}</div>` : ''}<div class="two contact"><div><small class="muted">${L('邮箱', 'Email')}</small><p>${esc(p.email)}</p></div><div><small class="muted">${L('电话', 'Phone')}</small><p>${esc(p.phone)}</p></div></div>${manualVisible(p, all) ? `<h4>${L('手动添加','Manual entry')} · ${p.manual.j == null ? L('未指定期刊', 'No journal specified') : esc(journals[p.manual.j].name)}</h4>
     <div><b>${L('发表过的文章题目','Published article titles')} (${p.manual.titles.length})</b>${p.manual.titles.map(t => `<p>${esc(t)}</p>`).join('')}</div>
     ${p.manual.notes ? `<p>${L('备注','Notes')} · ${esc(p.manual.notes)}</p>` : ''}` : ''}<h4>${L('历次投稿', 'Submitted articles')} (${papers.length})</h4><div class="paper-mini">${papers.map((x) => `<div><small>${esc(x.id)} · ${esc(journals[x.j].name)} · ${esc(x.date)}</small><b>${esc(x.title)}</b><span class="muted small">${esc(x.keys)}</span></div>`).join('')}</div><p class="muted small">${L('仅供内部使用，电话与邮箱不公开。当前稿件的作者不能评审自己的论文。', 'Internal use only; contact details are never public. Authors of a manuscript cannot be invited to review it.')}</p></div>`,
   );
@@ -549,7 +549,7 @@ function poolCsv(all) {
   for (const p of $$('.candidate:not([hidden])').map((el) => pool[+el.dataset.act.split(':')[1]])) {
     const info = [p.name, p.email, p.phone, p.org, p.field || '', hasReviewer(p.email) ? 'Reviewer' : 'Candidate'];
     if (manualVisible(p, all))
-      rows.push([...info, '', '', journals[p.manual.j].name, '', '', 'Manual', p.manual.titles.join(' | '), p.manual.notes]);
+      rows.push([...info, '', '', journals[p.manual.j]?.name ?? '', '', '', 'Manual', p.manual.titles.join(' | '), p.manual.notes]);
     for (const x of allowedPapers(p, all))
       rows.push([...info, x.id, x.title, journals[x.j].name, x.keys, x.date, 'Submission', '', '']);
   }
@@ -995,10 +995,10 @@ function moreInput(t) {
 }
 
 function manualVisible(p, all) {
-  return !!p.manual && (all || editorJournals.includes(p.manual.j));
+  return !!p.manual && (all || p.manual.j == null || editorJournals.includes(p.manual.j));
 }
 function manualSearch(p, all) {
-  return manualVisible(p, all) ? [journals[p.manual.j].name, ...p.manual.titles].join(' ') : '';
+  return manualVisible(p, all) ? [journals[p.manual.j]?.name, ...p.manual.titles].join(' ') : '';
 }
 function candidateForm() {
   const all = isAdmin();
@@ -1009,10 +1009,10 @@ function candidateForm() {
     <div class="two">
     ${input(L('姓名','Full name')+' *','name','','','required')}
     ${input(L('邮箱','Email')+' *','email','','','type="email" required')}
-    ${input(L('电话','Telephone')+' *','phone','','','type="tel" required')}
+    ${input(L('电话（选填）', 'Telephone (optional)'), 'phone', '', '', 'type="tel"')}
     ${input(L('单位','Affiliation')+' *','org','','','required')}
-    ${selectField(L('所属期刊','Journal')+' *','j',[['',L('选择期刊','Select journal')],...ids.map(i=>[i,journals[i].name])],'','required')}
-    ${input(L('研究方向（选填）','Research area (optional)'),'field')}
+    ${selectField(L('所属期刊（选填）', 'Journal (optional)'), 'j', [['', L('不指定期刊', 'No journal specified')], ...ids.map(i => [i, journals[i].name])], '')}
+    ${input(L('研究方向', 'Research area') + ' *', 'field', '', '', 'required')}
     </div>
     ${area(L('发表过的文章题目','Published article titles'),'titles','',L('每行一个题目','One title per line'))}
     ${area(L('内部备注','Internal notes'),'notes')}
@@ -1024,10 +1024,14 @@ function saveManualCandidate(f, d) {
   const all = isAdmin();
   const L = lang;
   const error = f.querySelector('[role=alert]');
-  const j = Number(d.j);
+  const j = d.j === '' ? null : Number(d.j);
   const profile = Object.fromEntries(['name','email','phone','org','field'].map(k=>[k,d[k].trim()]));
-  if (!d.j || !journals[j] || (!all && !editorJournals.includes(j)) || !profile.name || !profile.email || !profile.phone || !profile.org) {
+  if (!profile.name || !profile.email || !profile.org || !profile.field) {
     error.textContent = L('请填写所有必填项。','Complete all required fields.');
+    return;
+  }
+  if (j !== null && (!journals[j] || (!all && !editorJournals.includes(j)))) {
+    error.textContent = L('请选择有权限的期刊。', 'Choose a journal you can access.');
     return;
   }
   const titles = [...new Set(d.titles.split(/\r?\n/).map(t=>t.trim()).filter(Boolean))];

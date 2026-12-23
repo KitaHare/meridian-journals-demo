@@ -730,7 +730,7 @@ function poolPage(all = false) {
       : workTitle(
           'Reviewer pool',
           btn('csv:' + (all ? 1 : 0), icon('Download', 16) + ' Export CSV', 'btn outline desktop'),
-          `Manual entries and submission authors share one pool, matched by email. Showing candidates from your journals: ${editorJournals.map((j) => journals[j].code).join(', ')}.`,
+          `Manual entries and submission authors share one pool, matched by email. Showing candidates with no journal specified and those from your journals: ${editorJournals.map((j) => journals[j].code).join(', ')}.`,
         )) +
     `<div class="panel stack"><div class="between pool-tools">${btn('addCandidate', icon('UserRoundPlus',16) + L(' 手动添加候选人',' Add candidate'))}<label class="find grow">${icon('Search')}<input id="pool" placeholder="${L('按姓名、单位、邮箱、期刊、研究方向、题名或关键词查找', 'Name, institution, email, journal, research area, title or keyword')}"></label>${all ? btn('csv:1', icon('Download', 16) + L(' 导出 CSV', ' Export CSV'), 'btn outline') : ''}</div>${list
       .map((c) => {
