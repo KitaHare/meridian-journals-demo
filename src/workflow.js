@@ -450,7 +450,7 @@ function openInvitation(s, member) {
    .map(
      (p) =>
        `<label class="check"><input type="checkbox" name="who" value="${pool.indexOf(p)}"><span><b>${esc(p.name)}</b> · ${esc(p.org)} ${prefBadges(s, p)}<small hidden>${esc(
-         allowedPapers(p, false)
+         manualSearch(p, false) + ' ' + allowedPapers(p, false)
            .map((x) => x.title + ' ' + x.keys)
            .join(' '),
        )}</small><br><small>${esc(p.field)}</small></span></label>`,

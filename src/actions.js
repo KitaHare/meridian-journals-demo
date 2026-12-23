@@ -108,6 +108,7 @@ function flowAction(op, id, i, el, name) {
       showFile(file, id === 'view');
       break;
     }
+    case 'addCandidate': candidateForm(); break;
     case 'person':
       if (pool[i].pending && isAdmin()) {
         personModal(i);
@@ -129,6 +130,7 @@ function flowAction(op, id, i, el, name) {
 }
 function flowSubmit(f, d, fd) {
   switch (f.dataset.form) {
+    case 'candidate': saveManualCandidate(f, d); break;
     case 'boardInvite': {
       const m = boardMembers(boardJ)[+f.dataset.i];
       const ms = submissions[+d.ms];

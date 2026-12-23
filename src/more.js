@@ -537,16 +537,22 @@ function personModal(i) {
     papers = p.papers.filter((x) => all || editorJournals.includes(x.j));
   modal(
     esc(p.name),
-    `<div class="stack"><p>${esc(p.org)}</p><p><small class="muted">${L('研究方向', 'Research area')}</small><br>${p.field ? esc(p.field) : `<span class="muted">${L('作者未填写', 'Not provided by the author')}</span>`}</p><p><span class="badge ${hasReviewer(p.email) ? 'green' : ''}">${hasReviewer(p.email) ? L('审稿人 · 已接受过邀请', 'Reviewer · has accepted an invitation') : L('候选人 · 尚未接受邀请', 'Candidate · no accepted invitation yet')}</span>${p.pending ? ` <span class="badge amber">${L('待批准后可邀审', 'Awaiting approval to invite')}</span>` : ''}</p>${sameName(p).length ? `<div class="callout amber">${L('库中另有同名人员，邮箱不同，按不同人员保存：', 'Another person with the same name and a different email is stored separately: ')}${sameName(p).map((x) => esc(x.email + ' · ' + x.org)).join('; ')}</div>` : ''}<div class="two contact"><div><small class="muted">${L('邮箱', 'Email')}</small><p>${esc(p.email)}</p></div><div><small class="muted">${L('电话', 'Phone')}</small><p>${esc(p.phone)}</p></div></div><h4>${L('历次投稿', 'Submitted articles')} (${papers.length})</h4><div class="paper-mini">${papers.map((x) => `<div><small>${esc(x.id)} · ${esc(journals[x.j].name)} · ${esc(x.date)}</small><b>${esc(x.title)}</b><span class="muted small">${esc(x.keys)}</span></div>`).join('')}</div><p class="muted small">${L('仅供内部使用，电话与邮箱不公开。当前稿件的作者不能评审自己的论文。', 'Internal use only; contact details are never public. Authors of a manuscript cannot be invited to review it.')}</p></div>`,
+    `<div class="stack"><p>${esc(p.org)}</p><p><small class="muted">${L('研究方向', 'Research area')}</small><br>${p.field ? esc(p.field) : `<span class="muted">${L('作者未填写', 'Not provided by the author')}</span>`}</p><p><span class="badge ${hasReviewer(p.email) ? 'green' : ''}">${hasReviewer(p.email) ? L('审稿人 · 已接受过邀请', 'Reviewer · has accepted an invitation') : L('候选人 · 尚未接受邀请', 'Candidate · no accepted invitation yet')}</span>${p.pending ? ` <span class="badge amber">${L('待批准后可邀审', 'Awaiting approval to invite')}</span>` : ''}</p>${sameName(p).length ? `<div class="callout amber">${L('库中另有同名人员，邮箱不同，按不同人员保存：', 'Another person with the same name and a different email is stored separately: ')}${sameName(p).map((x) => esc(x.email + ' · ' + x.org)).join('; ')}</div>` : ''}<div class="two contact"><div><small class="muted">${L('邮箱', 'Email')}</small><p>${esc(p.email)}</p></div><div><small class="muted">${L('电话', 'Phone')}</small><p>${esc(p.phone)}</p></div></div>${manualVisible(p, all) ? `<h4>${L('手动添加','Manual entry')} · ${esc(journals[p.manual.j].name)}</h4>
+    <div><b>${L('发表过的文章题目','Published article titles')} (${p.manual.titles.length})</b>${p.manual.titles.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+    ${p.manual.notes ? `<p>${L('备注','Notes')} · ${esc(p.manual.notes)}</p>` : ''}` : ''}<h4>${L('历次投稿', 'Submitted articles')} (${papers.length})</h4><div class="paper-mini">${papers.map((x) => `<div><small>${esc(x.id)} · ${esc(journals[x.j].name)} · ${esc(x.date)}</small><b>${esc(x.title)}</b><span class="muted small">${esc(x.keys)}</span></div>`).join('')}</div><p class="muted small">${L('仅供内部使用，电话与邮箱不公开。当前稿件的作者不能评审自己的论文。', 'Internal use only; contact details are never public. Authors of a manuscript cannot be invited to review it.')}</p></div>`,
   );
 }
 function poolCsv(all) {
   const rows = [
-    ['Name', 'Email', 'Phone', 'Institution', 'Research area', 'Reviewer role', 'Manuscript ID', 'Title', 'Journal', 'Keywords', 'Submitted'],
+    ['Name', 'Email', 'Phone', 'Institution', 'Research area', 'Reviewer role', 'Manuscript ID', 'Title', 'Journal', 'Keywords', 'Submitted', 'Source', 'Published article titles', 'Notes'],
   ];
-  for (const p of $$('.candidate:not([hidden])').map((el) => pool[+el.dataset.act.split(':')[1]]))
-    for (const x of p.papers.filter((x) => all || editorJournals.includes(x.j)))
-      rows.push([p.name, p.email, p.phone, p.org, p.field || '', hasReviewer(p.email) ? 'Reviewer' : 'Candidate', x.id, x.title, journals[x.j].name, x.keys, x.date]);
+  for (const p of $$('.candidate:not([hidden])').map((el) => pool[+el.dataset.act.split(':')[1]])) {
+    const info = [p.name, p.email, p.phone, p.org, p.field || '', hasReviewer(p.email) ? 'Reviewer' : 'Candidate'];
+    if (manualVisible(p, all))
+      rows.push([...info, '', '', journals[p.manual.j].name, '', '', 'Manual', p.manual.titles.join(' | '), p.manual.notes]);
+    for (const x of allowedPapers(p, all))
+      rows.push([...info, x.id, x.title, journals[x.j].name, x.keys, x.date, 'Submission', '', '']);
+  }
   csvFile(rows, 'reviewer-pool.csv');
 }
 
@@ -986,4 +992,52 @@ function moreInput(t) {
       localize(r);
     }
   }
+}
+
+function manualVisible(p, all) {
+  return !!p.manual && (all || editorJournals.includes(p.manual.j));
+}
+function manualSearch(p, all) {
+  return manualVisible(p, all) ? [journals[p.manual.j].name, ...p.manual.titles].join(' ') : '';
+}
+function candidateForm() {
+  const all = isAdmin();
+  const L = all ? lang : (zh,en) => en;
+  const ids = all ? journals.map((_,i) => i) : editorJournals;
+  modal(L('手动添加候选人','Add candidate'), `<form class="stack" data-form="candidate">
+    <p class="muted small">${L('带 * 为必填项。保存后不会发送邀请。','* Required. Saving does not send an invitation.')}</p>
+    <div class="two">
+    ${input(L('姓名','Full name')+' *','name','','','required')}
+    ${input(L('邮箱','Email')+' *','email','','','type="email" required')}
+    ${input(L('电话','Telephone')+' *','phone','','','type="tel" required')}
+    ${input(L('单位','Affiliation')+' *','org','','','required')}
+    ${selectField(L('所属期刊','Journal')+' *','j',[['',L('选择期刊','Select journal')],...ids.map(i=>[i,journals[i].name])],'','required')}
+    ${input(L('研究方向（选填）','Research area (optional)'),'field')}
+    </div>
+    ${area(L('发表过的文章题目','Published article titles'),'titles','',L('每行一个题目','One title per line'))}
+    ${area(L('内部备注','Internal notes'),'notes')}
+    <p role="alert"></p>
+    <div class="actions end">${btn('close',L('取消','Cancel'),'btn outline')}<button class="btn" type="submit">${L('保存候选人','Save candidate')}</button></div>
+    </form>`, true);
+}
+function saveManualCandidate(f, d) {
+  const all = isAdmin();
+  const L = all ? lang : (zh,en) => en;
+  const error = f.querySelector('[role=alert]');
+  const j = Number(d.j);
+  const profile = Object.fromEntries(['name','email','phone','org','field'].map(k=>[k,d[k].trim()]));
+  if (!d.j || !journals[j] || (!all && !editorJournals.includes(j)) || !profile.name || !profile.email || !profile.phone || !profile.org) {
+    error.textContent = L('请填写所有必填项。','Complete all required fields.');
+    return;
+  }
+  const titles = [...new Set(d.titles.split(/\r?\n/).map(t=>t.trim()).filter(Boolean))];
+  if (pool.some(p => normEmail(p.email) === normEmail(profile.email))) {
+    error.textContent = L('该邮箱已入库，请勿重复添加。','This email is already in the pool.');
+    return;
+  }
+  pool.push({...profile, email:normEmail(profile.email), pending:false, papers:[],
+    manual:{j, titles, notes:d.notes.trim()}});
+  dialog.close();
+  render(false);
+  toast(L('候选人已添加','Candidate added'));
 }

@@ -720,7 +720,7 @@ function historyList(s) {
 }
 // 编辑只看授权期刊的候选人；管理端看全部。入库即可见；如期刊要求「核准后可邀审」，待核准者可见但不能被邀请。
 const editorJournals = [0, 1, 2, 4];
-const editorPool = (all = false) => pool.filter((p) => all || p.papers.some((x) => editorJournals.includes(x.j)));
+const editorPool = (all = false) => pool.filter((p) => all || manualVisible(p, all) || p.papers.some((x) => editorJournals.includes(x.j)));
 function poolPage(all = false) {
   const list = editorPool(all);
   const L = all ? lang : (a, b) => b;
@@ -730,14 +730,14 @@ function poolPage(all = false) {
       : workTitle(
           'Reviewer pool',
           btn('csv:' + (all ? 1 : 0), icon('Download', 16) + ' Export CSV', 'btn outline desktop'),
-          `Built automatically from submitted manuscripts and merged by email. Showing candidates from your journals: ${editorJournals.map((j) => journals[j].code).join(', ')}.`,
+          `Manual entries and submission authors share one pool, matched by email. Showing candidates from your journals: ${editorJournals.map((j) => journals[j].code).join(', ')}.`,
         )) +
-    `<div class="panel stack"><div class="between pool-tools"><label class="find grow">${icon('Search')}<input id="pool" placeholder="${L('按姓名、单位、邮箱、期刊、研究方向、题名或关键词查找', 'Name, institution, email, journal, research area, title or keyword')}"></label>${all ? btn('csv:1', icon('Download', 16) + L(' 导出 CSV', ' Export CSV'), 'btn outline') : ''}</div>${list
+    `<div class="panel stack"><div class="between pool-tools">${btn('addCandidate', icon('UserRoundPlus',16) + L(' 手动添加候选人',' Add candidate'))}<label class="find grow">${icon('Search')}<input id="pool" placeholder="${L('按姓名、单位、邮箱、期刊、研究方向、题名或关键词查找', 'Name, institution, email, journal, research area, title or keyword')}"></label>${all ? btn('csv:1', icon('Download', 16) + L(' 导出 CSV', ' Export CSV'), 'btn outline') : ''}</div>${list
       .map((c) => {
         const twins = sameName(c),
           papers = allowedPapers(c, all);
-        return `<button class="between candidate" data-act="person:${pool.indexOf(c)}"><div class="grow"><h3>${esc(c.name)}${c.pending ? ' · ' + L('待核准', 'Pending approval') : ''}</h3><p class="muted">${esc(c.org)} · ${c.field ? esc(c.field) : L('未填写研究方向', 'Research area not provided')}${twins.length ? ' · ' + esc(c.email) : ''}</p>${twins.length ? `<span class="badge amber">${L('同名不同邮箱 · 按不同人员保存', 'Same name · different email')}</span>` : ''}<span hidden>${esc(
-          c.email +
+        return `<button class="between candidate" data-act="person:${pool.indexOf(c)}"><div class="grow"><h3>${esc(c.name)}${manualVisible(c, all) ? ' · ' + L('手动添加','Manual') : ''}${c.pending ? ' · ' + L('待核准', 'Pending approval') : ''}</h3><p class="muted">${esc(c.org)} · ${c.field ? esc(c.field) : L('未填写研究方向', 'Research area not provided')}${twins.length ? ' · ' + esc(c.email) : ''}</p>${twins.length ? `<span class="badge amber">${L('同名不同邮箱 · 按不同人员保存', 'Same name · different email')}</span>` : ''}<span hidden>${esc(
+          c.email + ' ' + manualSearch(c, all) +
             ' ' +
             papers.map((x) => x.title + ' ' + x.keys + ' ' + journals[x.j].name).join(' '),
         )}</span></div><span class="badge ${hasReviewer(c.email) ? 'green' : ''}">${hasReviewer(c.email) ? L('审稿人', 'Reviewer') : L('候选人', 'Candidate')}</span><span class="muted small">${papers.length} ${L('篇文章', papers.length === 1 ? 'article' : 'articles')}</span>${icon('ChevronRight', 16)}</button>`;

@@ -632,8 +632,8 @@ function translateLabel(t) {
     .replace(/^Reviewer invitations ·/, '审稿邀请 ·')
     .replace(/^(\d+) of (\d+)$/, '$1 / $2')
     .replace(
-      'Built automatically from submitted manuscripts and merged by email. Showing candidates from your journals:',
-      '投稿作者按邮箱归并。可见期刊：',
+      'Manual entries and submission authors share one pool, matched by email. Showing candidates from your journals:',
+      '手动添加与投稿收录共用候选库，按邮箱去重。可见期刊：',
     )
     .replace(
       'Internal use only; contact details are never public. Authors of a manuscript cannot be invited to review it.',
