@@ -1041,7 +1041,7 @@ function saveManualCandidate(f, d) {
   }
   pool.push({...profile, email:normEmail(profile.email), pending:false, papers:[],
     manual:{j, titles, notes:d.notes.trim()}});
-  record('action', `Reviewer candidate added: ${profile.name} (${normEmail(profile.email)}) · ${journals[j].code}`, all ? adminName() : me().name);
+  record('action', `Reviewer candidate added: ${profile.name} (${normEmail(profile.email)}) · ${journals[j]?.code ?? 'No journal specified'}`, all ? adminName() : me().name);
   dialog.close();
   render(false);
   toast(L('候选人已添加','Candidate added'));
