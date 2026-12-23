@@ -1,5 +1,5 @@
 // 审稿人身份与邀请页、评审重开、当前编辑账号、候选库辅助。均为当前标签页内的演示状态。
-// 规则（已确定）：首次正式投稿后作者进入候选库；入库不等于审稿人。受邀人用受邀邮箱登录，首次接受邀请后，同一账号才增加审稿人身份。
+// 规则（已确定）：首次正式投稿后作者进入候选库；入库不等于审稿人。受邀人首次接受邀请后，该邮箱才增加审稿人身份。邀请与审稿页面见 review.js。
 
 // —— 审稿人身份：按邮箱记录（同一账号的其他角色不受影响） ——
 const reviewerIds = new Map();
@@ -50,96 +50,8 @@ for (const s of submissions)
   }
 reviewerIds.set('mina.chen@example.org', { name: 'Mina Chen', since: '2 Mar 2025' });
 
-// —— 邀请页：#/invitation/<token>。从邀请邮件进入；PC 与手机同一页面 ——
-let inviteNotice = null;
-function invitationPage() {
-  const t = tasks.find((x) => x.token === route[1]);
-  const shell = (body) =>
-    `<div class="invite-page"><header class="invite-head"><div class="wrap between"><div class="flex">${logo}<div><b>Meridian</b><small>Submission Center</small></div></div>${link('desk/author/guidelines', 'Author Guidelines', 'link desktop')}</div></header><main class="wrap invite-main">${body}</main></div>`;
-  if (!t)
-    return shell(empty('Invitation not found', 'This link is not valid or has been replaced. Contact the editorial office if you need a new link.'));
-  const j = journals[t.j],
-    s = t.s,
-    email = taskEmail(t),
-    signed = normEmail(reviewerSession.email) === email,
-    i = tasks.indexOf(t);
-  const abstract =
-    s?.abstract || s?.submission?.abstract || 'The abstract is shown to invited reviewers before they reply. This sample manuscript examines how local changes shape network-level behaviour.';
-  const facts = [
-    ['Journal', j.name],
-    ['Manuscript', t.id + ' · V' + (t.v || 1)],
-    ['Article type', s?.type || 'Research article'],
-    ['Authors', t.authors + (t.org ? ' · ' + t.org : '')],
-    ['Reply by', t.reply || t.r?.date || '—'],
-    ['Review due', t.status === 'Invited' ? (t.r?.deadline ? fmt(new Date(t.r.deadline + 'T12:00')) : (s ? (s.v > 1 ? 10 : +rulesFor(s).review) : 14) + ' days after you accept') : t.date],
-    ['Invited by', s?.handler ? s.handler + ', handling editor' : 'Editorial office'],
-  ];
-  const note = inviteNotice?.token === t.token ? `<div class="callout ${inviteNotice.ok ? '' : 'amber'}" role="alert">${esc(inviteNotice.msg)}</div>` : '';
-  const signIn = `<form class="stack" data-form="inviteLogin" data-token="${esc(t.token)}"><h3>Sign in to respond</h3><p class="muted">This invitation was sent to <b>${esc(maskEmail(email))}</b>. Sign in with that email address. If you do not have an account yet, one is created with the same email.</p>${input('Email', 'email', '', 'you@institution.org', 'type="email" required autocomplete="off"')}${input('Password', 'pw', '', 'At least 8 characters', 'type="password" required minlength="8" autocomplete="off"')}<button class="btn">Sign in</button><p class="muted small">Demo only · use test details. No email is sent.</p></form>`;
-  const state = {
-    Invited: signed
-      ? `<div class="stack"><h3>Will you review this manuscript?</h3><p class="muted">Signed in as ${esc(reviewerSession.email)}. Accepting opens version V${t.v || 1} of this manuscript only. Other manuscripts need their own invitation.</p>${hasReviewer(email) ? '' : '<p class="callout">Your reviewer workspace is enabled when you accept your first invitation. Your account keeps any other roles it already has.</p>'}<div class="actions">${btn('invAccept:' + i, icon('Check', 16) + ' Accept invitation')}${btn('decline:' + i, 'Decline', 'btn outline')}</div></div>`
-      : signIn,
-    Accepted: signed
-      ? `<div class="callout">You accepted this invitation. Your review is due ${esc(t.date)}.</div><div class="actions">${btn('review:' + i, 'Open review ' + arrow)}${link('desk/reviewer', 'Reviewer workspace', 'btn outline')}</div>`
-      : signIn,
-    Reopened: signed
-      ? `<div class="callout amber"><b>The editor reopened your report for correction.</b><br>${esc(t.reopenReason || t.r?.reopenReason || '')}</div><div class="actions">${btn('review:' + i, 'Edit and resubmit ' + arrow)}</div>`
-      : signIn,
-    Submitted: `<div class="callout">Your report was submitted on ${esc(t.date)}. Thank you for reviewing.</div>${signed ? link('desk/reviewer/completed', 'Completed reviews ' + arrow, 'btn outline') : ''}`,
-  }[t.status];
-  return shell(
-    `<div class="invite-grid"><section class="panel stack"><span class="eyebrow">Invitation to review</span><h1>${esc(t.title)}</h1><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><h3>Abstract</h3><p>${esc(abstract)}</p><p class="muted small">${icon('LockKeyhole', 14)} Single-anonymous review: you can see the authors; they will not see your name. Manuscript files open after you accept.</p></section><aside class="panel stack">${note}${state || `<div class="callout amber">This invitation is no longer open${t.note || t.r?.note ? ': ' + esc(t.note || t.r?.note) : '.'}</div>`}</aside></div>`,
-  );
-}
-function inviteLogin(f, d) {
-  const t = tasks.find((x) => x.token === f.dataset.token);
-  if (!t) return;
-  if (normEmail(d.email) !== taskEmail(t)) {
-    inviteNotice = {
-      token: t.token,
-      msg: 'This invitation was sent to a different email address. Sign in with ' + maskEmail(taskEmail(t)) + ', or ask the editorial office to send the invitation to your current address.',
-    };
-    record('action', 'Invitation sign-in refused: email does not match · ' + t.id, 'System', 'Done');
-  } else {
-    reviewerSession = { email: normEmail(d.email), name: t.person || t.r?.name || reviewerIds.get(normEmail(d.email))?.name || d.email };
-    inviteNotice = { token: t.token, ok: true, msg: 'Signed in as ' + reviewerSession.email + '.' };
-  }
-  render(false);
-}
-function acceptInvitation(i) {
-  const t = tasks[i];
-  if (!t || t.status !== 'Invited' || taskEmail(t) !== normEmail(reviewerSession.email)) return toast('Sign in with the invited email first.');
-  acceptTask(t);
-  if (t.status !== 'Accepted') return render(false);
-  const first = grantReviewer(taskEmail(t), t.person || reviewerSession.name);
-  record('email', 'EMAIL_REVIEW_ACCEPTED_NOTICE · ' + t.id, 'Handling editor');
-  if (t.s) syncMs(t.id, {}, (t.person || reviewerSession.name) + ' accepted the invitation');
-  inviteNotice = null;
-  reviewIndex = i;
-  go('desk/reviewer');
-  toast(first ? 'Invitation accepted · reviewer workspace enabled for your account' : 'Invitation accepted');
-}
-// 编辑端演示：查看发给专家的邀请邮件，并从邮件中的链接进入邀请页。
-function invitationMail(k) {
-  const s = submissions[selected],
-    r = s.reviewers[k],
-    t = tasks.find((x) => x.r === r);
-  if (!t) return toast('No invitation link for this sample record.');
-  mailPreview('EMAIL_REVIEW_INVITE', {
-    to: r.email,
-    recipient: r.name,
-    manuscript_id: s.id,
-    title: s.title,
-    journal: journals[s.j].name,
-    reply_by: r.date,
-    editor: s.handler && s.handler !== 'Unassigned' ? s.handler : me().name,
-    link: 'Respond to the invitation',
-  }, btn('openInvite:' + taskToken(t), 'Open the invitation link ' + arrow));
-}
-
 // —— 已提交评审的重开与更正：原报告、重开原因与重交记录全部保留 ——
-const reportKeys = ['publicNote', 'privateNote', 'recommendation', 'rating', 'impact', 'english', 'originality', 'again', 'attachment', 'quality', 'co', 'coemail', 'transfer'];
+const reportKeys = ['publicNote', 'authorFile', 'privateNote', 'recommendation', 'conflict', 'conflictNote', 'noUpload', 'again', 'hideName', 'recognition', 'rating', 'impact', 'english', 'originality', 'attachment', 'quality', 'co', 'coemail', 'transfer'];
 const snapshot = (r) => Object.fromEntries(reportKeys.filter((k) => r[k] != null).map((k) => [k, r[k]]));
 function reopenForm(k) {
   const s = submissions[selected],
@@ -212,7 +124,7 @@ const me = () => accounts[editorIndex] || accounts[1];
 const editorAccounts = () =>
   accounts
     .map((a, k) => ({ a, k }))
-    .filter(({ a }) => a.active && (a.roles || [a.role]).some((r) => ['Handling editor', 'Editor-in-chief'].includes(r)));
+    .filter(({ a }) => a.active && (a.roles || [a.role]).some((r) => ['Managing editor', 'Editor-in-chief', 'Academic editor'].includes(r)));
 function applyEditor(k) {
   editorIndex = k;
   const a = me();
@@ -221,7 +133,7 @@ function applyEditor(k) {
   queueJ = '';
 }
 const defaultHandler = (j) =>
-  accounts.find((a) => a.active && (a.roles || [a.role]).includes('Handling editor') && scopeIncludes(a, j))?.name || 'Unassigned';
+  accounts.find((a) => a.active && (a.roles || [a.role]).includes('Managing editor') && scopeIncludes(a, j))?.name || 'Unassigned';
 
 // —— 候选库：同名不同邮箱按不同人员保存，列表中提示核对 ——
 const sameName = (p) =>
@@ -245,16 +157,6 @@ pool.push({
 
 function reviewerAct(op, id, i, parts) {
   switch (op) {
-    case 'invAccept':
-      acceptInvitation(i);
-      return true;
-    case 'invMail':
-      invitationMail(i);
-      return true;
-    case 'openInvite':
-      inviteNotice = null;
-      go('invitation/' + id);
-      return true;
     case 'reopen':
       reopenForm(i);
       return true;
@@ -277,9 +179,6 @@ function reviewerAct(op, id, i, parts) {
 }
 function reviewerSubmit(f, d) {
   switch (f.dataset.form) {
-    case 'inviteLogin':
-      inviteLogin(f, d);
-      return true;
     case 'reopen':
       reopenReview(f, d);
       return true;

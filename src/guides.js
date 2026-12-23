@@ -205,9 +205,9 @@ function adminGuides() {
     c = cfg(guideJ),
     types = articleTypes(guideJ),
     j = journals[guideJ];
-  return `${workTitle(L('作者指南', 'Author guidelines'), link('desk/author/guidelines/' + guideJ, L('查看已发布 ', 'View published ') + jump, 'btn outline'), L('按期刊维护投稿须知、格式要求、出版规则及模板。保存草稿不影响官网和投审稿系统；预览确认后发布，两端同时更新。', 'Maintain each journal’s instructions, formatting rules, policies and templates. Drafts change nothing until you publish; the website and Submission Center then update together.'))}
+  return `${workTitle(L('作者指南', 'Author guidelines'), link('desk/author/guidelines/' + guideJ, L('查看已发布 ', 'View published ') + jump, 'btn outline'), L('按期刊维护投稿须知、格式要求、出版规则及模板。保存草稿不影响已发布内容；预览确认后发布，投审稿系统立即更新，并通过接口更新官网。', 'Maintain each journal’s instructions, formatting rules, policies and templates. Drafts change nothing until you publish; the Submission Center updates at once and the website through the interface.'))}
   <form class="stack" data-form="guideEdit"><div class="panel stack"><div class="between"><label class="field grow">${L('期刊', 'Journal')}<select id="guide-j">${journals.filter((x) => !x.archived).map((x) => opt(x.id, x.name, guideJ)).join('')}</select></label><span class="badge ${entry.draft ? 'amber' : 'green'}">${entry.draft ? L('有未发布草稿', 'Unpublished draft') : L('已发布 · ', 'Published · ') + esc(entry.pub.updated)}</span></div>
-  <div class="callout"><b>${L('与投稿表单同步（来自「投稿与评审设置」）', 'Synced from submission settings')}</b><br>${L('文章类型', 'Article types')}：${esc(types.join(', '))}<br>${L('稿件格式', 'Formats')}：${esc(c.formats)} · ${L('单个文件上限', 'Max file size')} ${esc(c.maxSize)} MB<br>${L('必填声明', 'Required declarations')}：${c.decl.length}${L(' 项', '')} · ${link('admin/settings', L('修改投稿设置 ', 'Edit settings ') + arrow)}</div></div>
+  <div class="callout"><b>${L('与投稿表单同步（来自「投稿与评审设置」）', 'Synced from submission settings')}</b><br>${L('文章类型', 'Article types')}：${esc(types.join(', '))}<br>${L('稿件格式', 'Formats')}：${esc(c.formats)} · ${L('单个文件上限', 'Max file size')} ${esc(c.maxSize)} MB<br>${L('必填声明', 'Required declarations')}：${c.decl.length}${L(' 项', '')} · ${link('office/settings', L('修改投稿设置 ', 'Edit settings ') + arrow)}</div></div>
   <div class="panel stack"><h3>1 · ${L('投稿须知', 'Submission Instructions')}</h3><p class="muted small">${L('格式：「## 」小标题、「- 」列表、「1. 」编号、**加粗**。文章类型、声明与编辑部邮箱自动附在本节末尾。', 'Use ## headings, - lists, 1. numbered lists and **bold**. Article types, declarations and the office email are appended automatically.')}</p><textarea name="instructions" class="code-area short">${esc(g.instructions)}</textarea></div>
   <div class="panel stack"><h3>2 · ${L('格式要求', 'Manuscript Formatting')}</h3><p class="muted small">${L('按文章类型填写。新增类型请先在投稿设置中添加，这里会自动出现对应行。', 'One row per article type. Add types in submission settings and they appear here.')}</p><div class="table-wrap"><table class="admin-table rule-table"><thead><tr><th>${L('文章类型', 'Article type')}</th>${ruleCols.map(([, en, zh]) => `<th>${L(zh, en)}</th>`).join('')}</tr></thead><tbody>${types.map((t, r) => `<tr><td><b>${esc(t)}</b><input type="hidden" name="rt${r}" value="${esc(t)}"></td>${ruleCols.map(([k]) => `<td><input name="r${r}-${k}" value="${esc(g.rules?.[t]?.[k] || '')}" placeholder="${L('沿用通用要求', 'General rule')}"></td>`).join('')}</tr>`).join('')}</tbody></table></div><textarea name="formatting" class="code-area short">${esc(g.formatting)}</textarea></div>
   <div class="panel stack"><h3>3 · ${L('出版规则', 'Publication Policies')}</h3><textarea name="policies" class="code-area short">${esc(g.policies)}</textarea></div>
@@ -272,7 +272,7 @@ function guideAction(op, id, i, parts) {
       const next = $('[data-form="guideEdit"]') ? readGuideForm(entry) : entry.draft || entry.pub;
       entry.pub = { ...next, updated: today() };
       entry.draft = null;
-      record('action', 'Author guidelines published: ' + journals[guideJ].name, 'Tom Hale');
+      record('action', 'Author guidelines published: ' + journals[guideJ].name, adminName());
       dialog.close();
       render(false);
       toast(L('已发布：官网与投审稿系统同步更新', 'Published to the website and Submission Center'));

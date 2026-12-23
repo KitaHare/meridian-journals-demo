@@ -247,7 +247,7 @@ function modal(title, body, wide = false) {
 function confirmBox(title, detail, action, label) {
   modal(
     title,
-    `<p>${detail}</p><div class="actions end">${btn('close', 'Cancel', 'btn outline')}${btn(action, label)}</div>`,
+    `<p>${detail}</p><div class="actions end">${btn('close', lang('取消', 'Cancel'), 'btn outline')}${btn(action, label)}</div>`,
   );
 }
 function go(path) {
@@ -283,7 +283,7 @@ function fileFields(container) {
     el.before(wrapper);
     wrapper.append(el);
     const label = document.createElement('span');
-    label.textContent = 'Choose file';
+    label.textContent = lang('选择文件', 'Choose file');
     wrapper.append(label);
   }
 }

@@ -31,7 +31,7 @@ function productionPage(tab) {
     picker +
     failed +
     productionBanner(p) +
-    `<div class="prod-heading panel"><div class="between"><div class="grow"><small>${p.id} · ${esc(journals[p.j].name)}</small><h2>${esc(p.title)}</h2></div><div class="actions">${status('Accepted')}${status(p.sync?.state === 'failed' ? 'Sync failed' : 'Awaiting publication')}</div></div></div>
+    `<div class="prod-heading panel"><div class="between"><div class="grow"><small>${p.id} · ${esc(journals[p.j].name)}</small><h2>${esc(p.title)}</h2></div><div class="actions">${p.proofV ? '' : `<select id="prep-stage" class="desktop" aria-label="Production stage">${[['check', 'Double check'], ['language', 'Language editing']].map(([v, t]) => opt(v, t, p.prepStage || 'check')).join('')}</select>`}${status('Accepted')}${status(p.sync?.state === 'failed' ? 'Sync failed' : 'Awaiting publication')}</div></div></div>
  <form class="publication" data-form="production"><section class="panel stack"><h2>Public metadata</h2>${input('Article title', 'title', p.title, '', 'required')}${area('Abstract', 'abstract', p.abstract, '', 'required')}${input('Keywords', 'keys', p.keys, '', 'required')}${productionFields(p)}<div class="two">${input(cfg(p.j).doiGate === 'required' ? 'DOI (required)' : 'DOI (optional)', 'doi', p.doi, '10.xxxx/…', 'pattern="10[.][0-9]{4,9}/[^ ]+"')}<div class="two">${input('Volume', 'volume', p.volume, '', 'type="number" min="1"')}${input('Issue', 'issue', p.issue, '', 'type="number" min="1"')}</div></div><p class="muted small">Volume and issue can stay empty: articles are published one by one and assigned to an issue later without changing their address or DOI.</p></section>
  <aside class="panel stack"><h2>Publication checklist</h2>${qualityChecks(p)}<div class="flex">${icon('FileCheck2', 22)}<span class="muted grow" id="pdf-name">${esc(p.pdfName || 'No final PDF uploaded yet')}</span></div><label class="field desktop">${p.pdfName ? 'Replace final PDF' : 'Upload final PDF'}<input type="file" name="pdf" accept="application/pdf"></label><label class="check"><input type="checkbox" name="checked" ${p.checked ? 'checked' : ''} required>Public metadata and final PDF verified</label><div class="callout" id="preview-state">${p.previewed ? 'Preview checked. Ready to publish.' : 'Preview the public article before publishing. Changes require a new preview.'}</div><button class="btn outline desktop">${icon('Eye')} Preview website</button>${btn('publish', icon('Globe') + ' Confirm & publish', 'btn block desktop', p.previewed ? '' : 'disabled')}<label class="check small desktop demo-check"><input type="checkbox" id="sim-fail" ${simFail ? 'checked' : ''}>Demo: simulate a website sync failure</label><p class="phone muted">Preview and publication are available on desktop.</p></aside></form>`
   );
@@ -110,40 +110,12 @@ function deskPageFallback() {
   );
 }
 let zh = true;
-const lang = (a, b) => (zh ? a : b);
-function adminPage() {
-  const tab = route[1] || '';
-  const tabs = [
-    ['', '期刊', 'Journals'],
-    ['pages', '网站内容', 'Website content'],
-    ['guides', '作者指南', 'Author guidelines'],
-    ['settings', '投稿与评审设置', 'Submission settings'],
-    ['people', '人员与角色', 'People & roles'],
-    ['pool', '审稿人候选库', 'Reviewer pool'],
-    ['import', '历史论文导入', 'Article import'],
-    ['mail', '邮件与存储', 'Email & storage'],
-    ['logs', '日志', 'Logs'],
-    ['calendar', '提醒日历', 'Reminders'],
-    ['backup', '数据备份', 'Backups'],
-  ];
-  const on = tab === 'journal' ? '' : tab;
-  const body =
-    manageTab(tab) ??
-    (tab === 'calendar'
-      ? schedulePage()
-      : tab === 'settings'
-            ? adminSettings()
-            : tab === 'people'
-              ? adminPeople()
-              : tab === 'logs'
-                ? adminLogs()
-                : tab === 'pool'
-                  ? poolPage(true)
-                  : adminJournals());
-  return `<div class="admin"><div class="admin-head between"><div class="flex">${logo}<strong>${lang('期刊管理', 'Journal administration')}</strong></div>${btn('language', icon('Languages') + lang('English', '中文'), 'btn sm outline')}</div><nav class="tabs admin-tabs">${tabs.map(([k, a, b]) => link('admin' + (k ? '/' + k : ''), lang(a, b), k === on ? 'on' : '')).join('')}</nav><div class="admin-content">${mobile() ? `<div class="callout">${lang('期刊展示平台管理端仅支持 PC 端，请使用电脑浏览器打开。', 'Administration is available on desktop only.')}</div>` : body}</div></div>`;
-}
+// 管理后台按后台语言；投审稿编辑工作台按编辑端语言（两套系统各自切换）。
+const lang = (a, b) =>
+  (isAdmin() ? zh : route[0] === 'desk' ? localized('desk') : route[0] === 'preview-journal' ? (previewSide === 'sub' ? editorChinese : zh) : false) ? a : b;
+const isAdmin = () => ['admin', 'office'].includes(route[0]);
 function adminJournals() {
-  return `${workTitle(lang('期刊列表', 'Journals'), btn('addJ', icon('Plus', 17) + lang('新增期刊', 'New journal')), lang('「官网展示」与「接受投稿」分别控制。点「编辑」进入期刊编辑页，维护封面、横幅、栏目、推荐论文与编委，预览后发布。已有论文的期刊只能封存，不能删除。', 'Website visibility and submissions are controlled separately. Edit opens the journal page editor: cover, banner, menu, recommended articles and board, published after preview. Journals with articles can be archived, not deleted.'))}<div class="paper-list panel-list">${journals.map((j) => `<div class="between"><div class="grow"><h3>${esc(j.name)}</h3><p class="muted">${esc(j.code)} · ${esc(j.subject)}${j.issn ? ' · ISSN ' + esc(j.issn) : ''}</p></div><div class="row">${j.archived ? `<span class="badge">${lang('已封存', 'Archived')}</span>` : `<span class="badge ${j.live ? 'green' : ''}">${j.live ? lang('已展示', 'Published') : lang('草稿', 'Draft')}</span><span class="badge ${j.open ? 'blue' : 'amber'}">${j.open ? lang('收稿中', 'Open') : lang('暂停收稿', 'Paused')}</span>`}${jDrafts[j.id] && JSON.stringify(jDrafts[j.id]) !== JSON.stringify(cloneJ(j)) ? `<span class="badge amber">${lang('有未发布修改', 'Unpublished changes')}</span>` : ''}</div>${btn('editJ:' + j.id, lang('编辑', 'Edit'), 'btn outline sm')}</div>`).join('')}</div>`;
+  return `${workTitle(lang('期刊列表', 'Journals'), btn('addJ', icon('Plus', 17) + lang('新增期刊', 'New journal')), lang('「官网展示」与「接受投稿」分别控制。点「编辑」进入期刊编辑页，维护封面、横幅、栏目、推荐论文与编委，预览后发布。已有论文的期刊只能封存，不能删除。', 'Website visibility and submissions are controlled separately. Edit opens the journal page editor: cover, banner, menu, recommended articles and board, published after preview. Journals with articles can be archived, not deleted.'))}<div class="paper-list panel-list">${journals.map((j) => `<div class="between"><div class="grow"><h3>${esc(j.name)}</h3><p class="muted">${esc(j.code)} · ${esc(j.subject)}${j.issn ? ' · ISSN ' + esc(j.issn) : ''}</p></div><div class="row">${j.archived ? `<span class="badge">${lang('已封存', 'Archived')}</span>` : `<span class="badge ${j.live ? 'green' : ''}">${j.live ? lang('已展示', 'Published') : lang('草稿', 'Draft')}</span><span class="badge ${j.open ? 'blue' : 'amber'}">${j.open ? lang('收稿中', 'Open') : lang('暂停收稿', 'Paused')}</span>`}${jDirty(j.id) ? `<span class="badge amber">${lang('有未发布修改', 'Unpublished changes')}</span>` : ''}${waitingFor(j.id).length ? `<span class="badge amber">${lang('待审核 ', 'Waiting for approval ')}${waitingFor(j.id).length}</span>` : ''}</div>${btn('editJ:' + j.id, lang('编辑', 'Edit'), 'btn outline sm')}</div>`).join('')}</div>`;
 }
 function adminPages() {
   return `${workTitle(lang('网站内容', 'Website content'), link('', lang('查看官网 ', 'View website ') + jump, 'btn outline'), lang('在固定模板内开关首页模块、调整顺序，并维护作者须知与政策页面。隐藏模块不会删除内容。', 'Turn home page modules on or off, reorder them and maintain the author and policy pages. Hidden modules keep their content.'))}
@@ -161,30 +133,34 @@ function pageEditor(slug) {
 let setJ = 1;
 function adminSettings() {
   const c = cfg(setJ);
-  return `${workTitle(lang('投稿与评审设置', 'Submission and review settings'), '', lang('规则变更只作用于新进入该阶段的稿件，正在进行的审稿任务不会被改写。', 'Changes apply only to manuscripts entering a stage afterwards; reviews in progress are not changed.'))}<form class="panel stack settings-form" data-form="settings"><label class="field">${lang('期刊', 'Journal')}<select id="set-j">${journals.map((j) => opt(j.id, j.name, setJ)).join('')}</select></label>${input(lang('文章类型（逗号分隔）', 'Article types (comma-separated)'), 'types', c.types, '', 'required')}<div class="two">${input(lang('允许的文件格式', 'Allowed file formats'), 'formats', c.formats)}${input(lang('单个文件上限（MB）', 'Maximum file size (MB)'), 'maxSize', c.maxSize, '', 'type="number" min="1"')}</div>${input(lang('征稿中的专刊（逗号分隔，作者投稿时选择）', 'Open special issues (comma-separated; authors choose one when submitting)'), 'specials', c.specials || '', 'Thermal Materials 2027, Architected Metals')}<div class="two">${input(lang('邀请回复期限（天）', 'Days to reply to an invitation'), 'reply', c.reply, '', 'type="number" min="3" required')}${input(lang('审稿期限（天）', 'Days to submit a review'), 'review', c.review, '', 'type="number" min="1" required')}</div><div class="two">${input(lang('常规录用最低意见份数', 'Minimum reports before acceptance'), 'min', c.min, '', 'type="number" min="2" required')}<label class="field">${lang('决定签发角色', 'Who signs decisions')}<select name="signer">${['Editor-in-chief', 'Authorized editors'].map((v) => opt(v, lang(v === 'Editor-in-chief' ? '主编' : '授权编辑', v), c.signer)).join('')}</select></label></div><label class="field">${lang('匿名制度', 'Peer review model')}<input value="${lang('单匿名（已确认）：专家可见作者，作者不可见专家', 'Single-anonymous (confirmed)')}" disabled></label>${ruleFields(c)}<fieldset class="stack"><legend>${lang('投稿必填声明', 'Required declarations')}</legend>${declarations.map(([k, t]) => `<label class="check"><input type="checkbox" name="decl" value="${k}" ${c.decl.includes(k) ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="actions end"><button class="btn">${lang('保存设置', 'Save settings')}</button></div></form>`;
+  return `${workTitle(lang('投稿与评审设置', 'Submission and review settings'), '', lang('规则变更只作用于新进入该阶段的稿件，正在进行的审稿任务不会被改写。', 'Changes apply only to manuscripts entering a stage afterwards; reviews in progress are not changed.'))}<form class="panel stack settings-form" data-form="settings"><label class="field">${lang('期刊', 'Journal')}<select id="set-j">${journals.map((j) => opt(j.id, j.name, setJ)).join('')}</select></label>${input(lang('文章类型（逗号分隔）', 'Article types (comma-separated)'), 'types', c.types, '', 'required')}<div class="two">${input(lang('允许的文件格式', 'Allowed file formats'), 'formats', c.formats)}${input(lang('单个文件上限（MB）', 'Maximum file size (MB)'), 'maxSize', c.maxSize, '', 'type="number" min="1"')}</div><div class="field"><b>${lang('征稿中的特刊', 'Open special issues')}</b><p class="muted small">${specialIssues(setJ).map(esc).join(' · ') || lang('暂无', 'None')}${lang('。由责任编辑在工作台「特刊」中审核和截止。', '. Reviewed and closed by managing editors under Special issues.')}</p></div><div class="two">${input(lang('邀请回复期限（天）', 'Days to reply to an invitation'), 'reply', c.reply, '', 'type="number" min="3" required')}${input(lang('审稿期限（天）', 'Days to submit a review'), 'review', c.review, '', 'type="number" min="1" required')}</div><div class="two">${input(lang('常规录用最低意见份数', 'Minimum reports before acceptance'), 'min', c.min, '', 'type="number" min="2" required')}<label class="field">${lang('决定签发角色', 'Who signs decisions')}<select name="signer">${['Editor-in-chief', 'Authorized editors'].map((v) => opt(v, lang(v === 'Editor-in-chief' ? '主编' : '授权编辑', v), c.signer)).join('')}</select></label></div><label class="field">${lang('匿名制度', 'Peer review model')}<input value="${lang('单匿名（已确认）：专家可见作者，作者不可见专家', 'Single-anonymous (confirmed)')}" disabled></label>${ruleFields(c)}<fieldset class="stack"><legend>${lang('投稿必填声明', 'Required declarations')}</legend>${declarations.map(([k, t]) => `<label class="check"><input type="checkbox" name="decl" value="${k}" ${c.decl.includes(k) ? 'checked' : ''}>${t}</label>`).join('')}</fieldset><div class="actions end"><button class="btn">${lang('保存设置', 'Save settings')}</button></div></form>`;
 }
 const roleNames = {
   'Editor-in-chief': '主编',
-  'Handling editor': '责任编辑',
+  'Managing editor': '责任编辑',
+  'Academic editor': '学术编辑',
   'Production editor': '出版编辑',
   'Content administrator': '期刊内容管理员',
   'Platform administrator': '平台管理员',
+  'System administrator': '系统管理员',
 };
 const accounts = [
   ['Elena Ward', 'e.ward@example.org', 'Editor-in-chief', 'Journal of Materials Systems'],
-  ['Mina Chen', 'm.chen@example.org', 'Handling editor', 'CF, JMS, ND, DSL'],
+  ['Mina Chen', 'm.chen@example.org', 'Managing editor', 'CF, JMS, ND, DSL'],
   ['Rina Patel', 'r.patel@example.org', 'Production editor', 'JMS, CF'],
   ['Tom Hale', 't.hale@example.org', 'Content administrator', 'All journals'],
   ['Grace Liu', 'g.liu@example.org', 'Platform administrator', 'Platform'],
-].map(([name, email, role, scope]) => ({ name, email, role, scope, active: true }));
+  ['Daniel Brooks', 'd.brooks@example.org', 'Academic editor', 'JMS'],
+  ['Owen Blake', 'o.blake@example.org', 'System administrator', 'Platform'],
+].map(([name, email, role, scope]) => ({ name, email, role, scope, active: true, sys: ['Content administrator', 'Platform administrator'].includes(role) ? 'site' : 'sub' }));
 function adminPeople() {
-  return `${workTitle(lang('人员与角色', 'People & roles'), btn('addAccount', icon('UserRoundPlus', 17) + lang('邀请账号', 'Invite account')), lang('按期刊分配角色。平台管理员默认不能阅读私有稿件和保密评审意见。', 'Roles are assigned per journal. Platform administrators cannot read private manuscripts or confidential reviews by default.'))}<div class="panel table-wrap"><table class="admin-table"><thead><tr><th>${lang('姓名', 'Name')}</th><th>${lang('邮箱', 'Email')}</th><th>${lang('角色', 'Role')}</th><th>${lang('期刊范围', 'Journals')}</th><th>${lang('状态', 'Status')}</th><th></th></tr></thead><tbody>${accounts.map((a, k) => `<tr><td>${esc(a.name)}</td><td>${esc(a.email)}</td><td>${esc((a.roles || [a.role]).map((v) => lang(roleNames[v], v)).join(' / '))}</td><td>${esc(a.scope)}</td><td><span class="badge ${a.active ? 'green' : ''}">${a.active ? lang('启用', 'Active') : lang('已停用', 'Deactivated')}</span></td><td>${btn('permissions:' + k, lang('权限', 'Roles'), 'link')} &nbsp; ${btn('toggleAccount:' + k, a.active ? lang('停用', 'Deactivate') : lang('启用', 'Activate'), 'link')}</td></tr>`).join('')}</tbody></table></div>`;
+  return `${workTitle(inSub() ? lang('人员与角色', 'People & roles') : lang('人员', 'People'), btn('addAccount', icon('UserRoundPlus', 17) + lang('邀请账号', 'Invite account')), inSub() ? lang('投审稿系统的账号，按期刊分配角色。系统管理员默认不能阅读私有稿件和保密评审意见。期刊主页的编辑权限在官网管理端开通。', 'Accounts of the submission system. Roles are assigned per journal. System administrators cannot read private manuscripts or confidential reviews by default. Journal page access is granted in the website administration.') : lang('官网管理端的账号。编辑和出版人员的账号在投审稿系统中维护，两边不共用密码。', 'Accounts of the website administration. Editors and production staff have separate accounts in the submission system.'))}<div class="panel table-wrap"><table class="admin-table"><thead><tr><th>${lang('姓名', 'Name')}</th><th>${lang('邮箱', 'Email')}</th><th>${lang('角色', 'Role')}</th><th>${lang('期刊范围', 'Journals')}</th><th>${lang('状态', 'Status')}</th><th></th></tr></thead><tbody>${accounts.map((a, k) => (a.sys === sysKey() ? `<tr><td>${esc(a.name)}</td><td>${esc(a.email)}</td><td>${esc((a.roles || [a.role]).map((v) => lang(roleNames[v], v)).join(' / '))}</td><td>${esc(a.scope)}</td><td><span class="badge ${a.active ? 'green' : ''}">${a.active ? lang('启用', 'Active') : lang('已停用', 'Deactivated')}</span></td><td>${btn('permissions:' + k, lang('权限', 'Roles'), 'link')} &nbsp; ${btn('toggleAccount:' + k, a.active ? lang('停用', 'Deactivate') : lang('启用', 'Activate'), 'link')}</td></tr>` : '')).join('')}</tbody></table></div>`;
 }
 function adminLogs() {
   const rows = (kind) =>
     logs
       .map((l, k) => ({ ...l, k }))
-      .filter((l) => l.kind === kind)
+      .filter((l) => l.kind === kind && l.sys === sysKey())
       .map(
         (l) =>
           `<tr><td>${esc(l.time)}</td><td>${esc(l.what)}</td><td>${esc(l.who)}</td><td><span class="badge ${l.status === 'Failed' ? 'red' : 'green'}">${esc(lang({ Failed: '失败', Sent: '成功', Done: '完成', Resent: '已重发' }[l.status] || l.status, l.status))}</span></td><td>${l.status === 'Failed' && kind === 'email' ? btn('resend:' + l.k, lang('重发', 'Resend'), 'link') : ''}</td></tr>`,
@@ -192,7 +168,7 @@ function adminLogs() {
       .join('') || `<tr><td colspan="5" class="muted">${lang('暂无记录', 'No records')}</td></tr>`;
   const table = (t, kind) =>
     `<h2 class="admin-sub">${t}</h2><div class="panel table-wrap"><table class="admin-table"><thead><tr><th>${lang('时间（UTC+8）', 'Time (UTC+8)')}</th><th>${lang('内容', 'Item')}</th><th>${lang('对象', 'Recipient / by')}</th><th>${lang('结果', 'Result')}</th><th></th></tr></thead><tbody>${rows(kind)}</tbody></table></div>`;
-  return `${workTitle(lang('邮件与日志', 'Emails & logs'), btn('testConn:mail', lang('测试邮箱连接', 'Test email'), 'btn outline') + btn('testConn:oss', lang('测试存储连接', 'Test storage'), 'btn outline'), lang('邮件发送失败不会撤销投稿、评审或决定；可在此人工重发。本演示不发送真实邮件。', 'A failed email never reverses a submission, review or decision, and can be resent here. No real emails are sent in this demo.'))}${table(lang('邮件发送记录', 'Email log'), 'email')}${table(lang('官网同步记录', 'Website sync log'), 'sync')}${table(lang('操作日志', 'Activity log'), 'action')}`;
+  return `${workTitle(lang('邮件与日志', 'Emails & logs'), btn('testConn:mail', lang('测试邮箱连接', 'Test email'), 'btn outline') + btn('testConn:oss', lang('测试存储连接', 'Test storage'), 'btn outline'), inSub() ? lang('只含投审稿系统的记录。邮件发送失败不会撤销投稿、评审或决定；可在此人工重发。本演示不发送真实邮件。', 'Records of the submission system only. A failed email never reverses a submission, review or decision, and can be resent here. No real emails are sent in this demo.') : lang('只含官网的记录。本演示不发送真实邮件。', 'Records of the website only. No real emails are sent in this demo.'))}${table(lang('邮件发送记录', 'Email log'), 'email')}${table(inSub() ? lang('接口记录（与官网）', 'Interface log (website)') : lang('官网更新与接口记录', 'Website updates & interface log'), 'sync')}${table(lang('操作日志', 'Activity log'), 'action')}`;
 }
 const palette = [
   ['green', '墨绿', '主要按钮、选中项、链接'],
@@ -221,7 +197,7 @@ function demoNav(key) {
   const target = compare ? location.pathname.split('/').pop() + '#/design' : '#/design';
   return `<nav class="demo-nav no-print" lang="zh-CN" aria-label="演示导航"><div class="wrap between">
     <span>MSP <span class="demo-divider">/</span> 界面演示</span>
-    <div class="flex"><a href="${esc(target)}" ${key === 'design' ? 'aria-current="page"' : ''}>${icon('Palette', 16)}设计规范</a><a href="${esc(target.replace('#/design', '#/mobile'))}" ${key === 'mobile' ? 'aria-current="page"' : ''}>${icon('Smartphone', 16)}移动端</a>
+    ${compare ? '' : demoSystems(key)}<div class="flex"><a href="${esc(target)}" ${key === 'design' ? 'aria-current="page"' : ''}>${icon('Palette', 16)}设计规范</a><a href="${esc(target.replace('#/design', '#/mobile'))}" ${key === 'mobile' ? 'aria-current="page"' : ''}>${icon('Smartphone', 16)}移动端</a>
     ${btn('guide', icon('BookOpen', 16) + '使用说明', '', 'id="read-guide" aria-haspopup="dialog"')}</div>
   </div></nav>`;
 }
@@ -236,7 +212,7 @@ function designPage() {
     ['界面与表格', 'Manuscript queue', '14 / 1.45 · 520', 'ui'],
     ['元数据', 'Research article · 10 Dec 2026', '12 / 1.5 · 500', 'caption'],
   ];
-  return `<div class="design"><header class="wrap between">${link('', mark, 'brand')}<div class="row">${link('', '期刊官网 ' + jump)}${link('desk/editor', '投审稿工作台 ' + jump)}${link('admin', '期刊管理 ' + jump)}${link('mobile', '移动端展示 ' + jump)}</div></header>
+  return `<div class="design"><header class="wrap between">${link('', mark, 'brand')}<div class="row">${link('', '期刊官网 ' + jump)}${link('admin', '官网管理端 ' + jump)}${link('submission', '投审稿系统 ' + jump)}${link('office', '投审稿系统管理 ' + jump)}${link('mobile', '移动端展示 ' + jump)}</div></header>
  <div class="spec-hero"><div class="wrap"><span class="eyebrow">MERIDIAN SCIENTIFIC PRESS &nbsp; / &nbsp; UI 01</span><h1>双系统设计规范</h1><p>官网突出期刊封面和论文标题。投审稿工作台优先显示稿件状态、截止日期和下一步操作。</p></div></div>
  <main class="wrap"><h2>01　品牌与功能色</h2><p>原标志保持蓝、青双色。墨绿用于界面操作，状态始终配文字，不单靠颜色区分。点击色块复制 HEX。</p><div class="swatches">${palette.map(([k, t, d]) => btn('color:' + k, `<span style="background:var(--${k})"></span><b>${t}　${cssValue(k)}</b><small>--${k} · ${d}</small>`, 'swatch')).join('')}</div>
  <h2>02　字体与层级</h2><p>官网标题用 Newsreader；正文、表单和工作台用 Inter。中文管理端用苹方或微软雅黑。西文字体已本地打包。</p><div class="type-list">${typeRows.map(([label, t, size, token], i) => `<div><small>${label}</small><span style="font-family:var(--${i < 4 ? 'serif' : 'sans'});font-size:var(--${token});font-weight:${size.split(' · ')[1]}">${t}</span><small>${size}　px / 行高 · 字重</small></div>`).join('')}</div>

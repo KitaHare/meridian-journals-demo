@@ -34,6 +34,7 @@ const settingDefaults = {
   review: 14,
   apc: 1200,
   extension: 42,
+  linkDays: 14,
   payment: 'separate',
   poolMode: 'auto',
   doiGate: 'optional',
@@ -53,7 +54,7 @@ const articleTypes = (j) =>
     .types.split(',')
     .map((t) => t.trim())
     .filter(Boolean);
-// 当前征稿中的专刊（按刊在「投稿与评审设置」维护，逗号分隔）。
+// 当前征稿中的特刊（按刊在「投稿与评审设置」维护，逗号分隔）。
 const specialIssues = (j) =>
   j === '' || j == null
     ? []
@@ -96,8 +97,13 @@ const logs = [
     status: 'Done',
   },
 ];
+logs.forEach((l) => (l.sys = l.kind === 'action' ? 'site' : 'sub'));
+logs.push({ ...logs.find((l) => l.kind === 'sync'), sys: 'site' });
 function record(kind, what, who = '', st = kind === 'action' ? 'Done' : 'Sent') {
-  logs.unshift({ time: stamp(), kind, what, who, status: st });
+  // 每个系统只记自己的操作；经接口写到官网的内容，官网一侧也留一条。
+  const l = { time: stamp(), kind, what, who, status: st, sys: sysKey() };
+  logs.unshift(l);
+  if (kind === 'sync' && l.sys === 'sub' && st !== 'Failed') logs.unshift({ ...l, sys: 'site' });
 }
 // 同一稿号在作者端与编辑端各有一份演示对象，这里同步状态并写入历史（共享数组只写一次）。
 function syncMs(id, patch = {}, text = '') {
@@ -129,8 +135,6 @@ function authorSubmit() {
     if (d.special && !specialIssues(d.j).includes(d.special)) return toast('This special issue is not open for this journal.');
   }
   if (step === 1) {
-    if ([d.suggested, d.excluded].some((s) => s?.split(/\n/).filter((v) => v.trim()).length > 2))
-      return toast('List up to two people per group.');
     const words = d.abstract.trim().split(/\s+/).filter(Boolean).length,
       keys = d.keys.split(/[,;]/).filter((k) => k.trim()).length;
     if (words > 350) return toast(`The abstract has ${words} words. Please keep it to 350 or fewer.`);
@@ -145,19 +149,18 @@ function authorSubmit() {
     if (d.people.some((p) => p.orcid && !/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(p.orcid)))
       return toast('ORCID iDs use the format 0000-0000-0000-0000.');
   }
-  if (step === 3 && !filesValid(d)) return;
-  if (step < 5) {
+  if (step === 3) {
+    const problem = prefProblem(d);
+    if (problem) return toast(problem);
+  }
+  if (step === 4 && !filesValid(d)) return;
+  if (step < lastStep) {
     step++;
     render();
     return;
   }
   if (!d.files.main || !d.files.review) return toast('Please select both required files.');
-  const id =
-      (j.code === 'IDM' ? 'iDM' : j.code) +
-      '-' +
-      new Date().getFullYear() +
-      '-' +
-      String(101 + mine.length).padStart(4, '0'),
+  const id = newManuscriptId(j),
     history = [{ time: stamp(), text: 'V1 submitted · receipt generated' }],
     m = {
       id,
@@ -172,6 +175,7 @@ function authorSubmit() {
       authorHistory: [...history],
       people: d.people,
       correspondent: d.people[d.corr].name,
+      submitter: authorMe.email,
       submission: { ...d },
       versions: [{ v: 1, files: reviewFiles(d) }],
       letters: [],
@@ -185,8 +189,21 @@ function authorSubmit() {
   mine.splice(1, 0, m);
   submissions.unshift({ ...m, reviewers: [], due: fmt(workDays(1)), handler: defaultHandler(j.id) });
   // 首次正式投稿后作者进入候选库（入库不等于审稿人）：按邮箱合并，同一作者追加文章与研究方向，不覆盖历史。
-  for (const p of d.people) {
-    const paper = { id, j: j.id, title: d.title, keys: d.keys, date: today() },
+  addToPool(d.people, { id, j: j.id, title: d.title, keys: d.keys, date: today() });
+  record('email', 'EMAIL_SUBMISSION_CONFIRM · ' + id, d.people[d.corr].email);
+  record('email', 'New submission notice · ' + id, 'Editorial office');
+  notifyCoauthors(m, 'submitted');
+  draft = null;
+  step = 0;
+  authorTab = '';
+  queueJ = queueDate = queueStatus = searchText = '';
+  selected = 0;
+  afterRender = () => receiptModal(m);
+  go('desk/author');
+}
+function addToPool(people, entry) {
+  for (const p of people) {
+    const paper = { ...entry },
       area = (p.field || '').trim(),
       found = p.email && pool.find((x) => normEmail(x.email) === normEmail(p.email));
     if (found) {
@@ -200,19 +217,10 @@ function authorSubmit() {
         field: area,
         email: p.email,
         phone: p.phone || 'Not provided',
-        pending: cfg(j.id).poolMode === 'approval',
+        pending: cfg(entry.j).poolMode === 'approval',
         papers: [paper],
       });
   }
-  record('email', 'EMAIL_SUBMISSION_CONFIRM · ' + id, d.people[d.corr].email);
-  record('email', 'New submission notice · ' + id, 'Editorial office');
-  draft = null;
-  step = 0;
-  authorTab = '';
-  queueJ = queueDate = queueStatus = searchText = '';
-  selected = 0;
-  afterRender = () => receiptModal(m);
-  go('desk/author');
 }
 function receiptModal(m) {
   modal(
@@ -222,6 +230,7 @@ function receiptModal(m) {
 }
 function authorFiles(f, fd, d) {
   const s = mine[+f.dataset.index];
+  if (!canAct(s)) return toast('Only the corresponding author can send files.');
   let patch, text, names;
   if (s.status === 'Revision required') {
     const files = ['clean', 'tracked', 'response'].map((k) => fd.get(k));
@@ -272,6 +281,7 @@ function authorFiles(f, fd, d) {
     });
   syncMs(s.id, patch, text);
   record('email', 'Author files received · ' + s.id, 'Editorial office');
+  notifyCoauthors(s, patch.v ? 'revision V' + patch.v + ' submitted' : 'files sent');
   authorTab = '';
   render();
   toast('Files received · ' + s.id + (patch.v ? ' · V' + patch.v : ''));
@@ -339,6 +349,7 @@ function reviewerAction(op, i) {
     set({ status: 'Accepted', date: actualDeadline(s, r) }, r.name + ' accepted the invitation');
     // 首次接受邀请：该邮箱账号增加审稿人身份。
     if (grantReviewer(r.email, r.name)) toast('Reviewer role enabled for ' + r.email);
+    record('email', 'EMAIL_REVIEW_THANKS · ' + s.id, r.email);
     autoCancel(s);
   }
   refreshQ();
@@ -377,12 +388,12 @@ function saveDecision(f) {
   render(false);
   toast('Decision draft saved · Not issued');
 }
-const releasedComments = (s) =>
+const releasedReports = (s) =>
   s.reviewers
     .filter((r) => r.status === 'Submitted')
-    .map((r, k) => ({ k, text: r.publicNote || sampleComments[k % 3] }))
-    .filter((c) => !s.release || s.release.includes(String(c.k)))
-    .map((c) => c.text);
+    .map((r, k) => ({ k, text: r.publicNote || (r.authorFile ? 'See the attached file.' : sampleComments[k % 3]), file: r.authorFile || null }))
+    .filter((c) => !s.release || s.release.includes(String(c.k)));
+const releasedComments = (s) => releasedReports(s).map((c) => c.text + (c.file ? '\n[Attached: ' + c.file.name + ']' : ''));
 function letterPreview(i) {
   const s = submissions[i],
     form = $('[data-form="decision"]');
@@ -392,7 +403,7 @@ function letterPreview(i) {
   const comments = s.choice === 'Request files' ? [] : releasedComments(s);
   modal(
     'Decision letter preview',
-    `<div class="stack letter-preview"><p class="muted small">To: corresponding author · ${esc(s.id)} · ${esc(journals[s.j].name)}</p><h3>Decision: ${esc(s.choice || 'Not selected')}</h3><p>Dear ${esc(s.correspondent || s.authors.split(',')[0])},</p><p>${esc(s.letter || defaultLetters[s.choice] || '')}</p>${comments.map((c, k) => `<div class="comment"><small>Reviewer ${k + 1}</small><p>${esc(c)}</p></div>`).join('')}<p class="muted small">${icon('LockKeyhole', 14)} Reviewer identities and confidential comments are not included.</p><div class="actions end">${btn('decision:' + i, 'Back to draft', 'btn outline')}${btn('issue:' + i, icon('BadgeCheck', 15) + ' Sign & issue', 'btn', maySign(s) && s.choice ? '' : 'disabled title="Only the editor-in-chief can issue"')}</div>${maySign(s) ? '' : '<p class="muted small">You are acting as handling editor. Switch to editor-in-chief on the Decisions page to sign.</p>'}</div>`,
+    `<div class="stack letter-preview"><p class="muted small">To: corresponding author · ${esc(s.id)} · ${esc(journals[s.j].name)}</p><h3>Decision: ${esc(s.choice || 'Not selected')}</h3><p>Dear ${esc(s.correspondent || s.authors.split(',')[0])},</p><p>${esc(s.letter || defaultLetters[s.choice] || '')}</p>${comments.map((c, k) => `<div class="comment"><small>Reviewer ${k + 1}</small><p>${esc(c).replace(/\n/g, '<br>')}</p></div>`).join('')}<p>Kind regards,<br>${esc(signatureOf(s.handler && s.handler !== 'Unassigned' ? s.handler : 'Editorial Office')).replace(/\n/g, '<br>')}</p><p class="muted small">${icon('LockKeyhole', 14)} Reviewer identities and confidential comments are not included.</p><div class="actions end">${btn('decision:' + i, 'Back to draft', 'btn outline')}${btn('issue:' + i, icon('BadgeCheck', 15) + ' Sign & issue', 'btn', maySign(s) && s.choice ? '' : 'disabled title="Only the editor-in-chief can issue"')}</div>${maySign(s) ? '' : '<p class="muted small">You are acting as managing editor. Switch to editor-in-chief on the Decisions page to sign.</p>'}</div>`,
   );
 }
 function issueDecision(i) {
@@ -414,6 +425,7 @@ function issueDecision(i) {
     type: s.choice,
     text: s.letter || defaultLetters[s.choice],
     comments: s.choice === 'Request files' ? [] : releasedComments(s),
+    files: s.choice === 'Request files' ? [] : releasedReports(s).map((c) => c.file),
   };
   const list = syncMs(
     s.id,
@@ -520,7 +532,7 @@ const pubArticle = (k) => articles.find((a) => a.id === production[k].publicId);
 // —— 审稿人候选库 ——
 function personModal(i) {
   const p = pool[i],
-    all = route[0] === 'admin',
+    all = isAdmin(),
     L = all ? lang : (a, b) => b,
     papers = p.papers.filter((x) => all || editorJournals.includes(x.j));
   modal(
@@ -539,12 +551,13 @@ function poolCsv(all) {
 }
 
 // —— 登录（演示）：从官网点投稿时登录，登录后仍锁定所选期刊 ——
-function signInModal(id, mode = 'signin') {
+function signInForm(id, mode = 'signin') {
   const j = journals[id];
-  modal(
-    { register: 'Create an account', forgot: 'Reset your password' }[mode] || 'Sign in to submit',
-    `<form class="stack" data-form="signin" data-j="${id}" data-mode="${mode}"><p class="callout">${icon('LockKeyhole', 15)} Submitting to <b>${esc(j.name)}</b>. The journal stays selected after you sign in.</p>${mode === 'register' ? '<div class="two">' + input('Given name', 'given', '', '', 'required') + input('Family name', 'family', '', '', 'required') + '</div>' + input('Institution', 'org', '', '', 'required') + input('ORCID (optional)', 'orcid') : ''}${input('Email', 'email', mode === 'signin' ? authorMe.email : mode === 'register' ? pendingMe?.email : '', 'you@institution.org', 'type="email" required autocomplete="off"')}${mode === 'forgot' ? '' : input('Password', 'pw', '', 'At least 8 characters', 'type="password" required minlength="8" autocomplete="new-password"')}${mode === 'register' ? input('Confirm password', 'repeat', '', 'Repeat your password', 'type="password" required autocomplete="new-password"') + '<p class="muted small">At least 8 characters including uppercase, lowercase, a number and a special character.</p>' : ''}<button class="btn">${{ register: 'Create account', forgot: 'Send reset link' }[mode] || 'Sign in'}</button><div class="between">${mode === 'signin' ? btn('authMode:' + id + ':register', 'Create an account', 'link') + btn('authMode:' + id + ':forgot', 'Forgot password?', 'link') : btn('authMode:' + id + ':signin', 'Back to sign in', 'link')}</div><p class="muted small">Offline demo · use test details only. No email will be sent.</p></form>`,
-  );
+  return `<form class="stack" data-form="signin" data-j="${id}" data-mode="${mode}">${j ? `<p class="callout">${icon('LockKeyhole', 15)} Submitting to <b>${esc(j.name)}</b>. The journal stays selected after you sign in.</p>` : ''}${mode === 'register' ? '<div class="two">' + input('Given name', 'given', '', '', 'required') + input('Family name', 'family', '', '', 'required') + '</div>' + input('Institution', 'org', '', '', 'required') + input('ORCID (optional)', 'orcid') : ''}${input('Email', 'email', mode === 'signin' ? authorMe.email : mode === 'register' ? pendingMe?.email : '', 'you@institution.org', 'type="email" required autocomplete="off"')}${mode === 'forgot' ? '' : input('Password', 'pw', '', 'At least 8 characters', 'type="password" required minlength="8" autocomplete="new-password"')}${mode === 'register' ? input('Confirm password', 'repeat', '', 'Repeat your password', 'type="password" required autocomplete="new-password"') + '<p class="muted small">At least 8 characters including uppercase, lowercase, a number and a special character.</p>' : ''}<button class="btn">${{ register: 'Create account', forgot: 'Send reset link' }[mode] || 'Sign in'}</button><div class="between">${mode === 'signin' ? btn('authMode:' + id + ':register', 'Create an account', 'link') + btn('authMode:' + id + ':forgot', 'Forgot password?', 'link') : btn('authMode:' + id + ':signin', 'Back to sign in', 'link')}</div><p class="muted small">Offline demo · use test details only. No email will be sent.</p></form>`;
+}
+function signInModal(id, mode = 'signin') {
+  if (route[0] === 'submission') return go(signPath(id, mode));
+  modal({ register: 'Create an account', forgot: 'Reset your password' }[mode] || 'Sign in to submit', signInForm(id, mode));
 }
 
 // —— 统一的新增动作入口（由 app.js 的 act 调用） ——
@@ -630,7 +643,7 @@ function moreAct(op, id, i, el, name) {
     case 'withdraw':
       return modal(
         'Request withdrawal',
-        `<form class="stack" data-form="withdraw" data-index="${i}"><p>${esc(mine[i].id)} · ${esc(mine[i].title)}</p>${area('Reason', 'reason', '', 'Tell the editorial office why you want to withdraw', 'required')}<p class="muted small">The editorial office confirms the request. Open reviews and reminders then stop.</p><div class="actions end">${btn('close', 'Cancel', 'btn outline')}<button class="btn danger">Send request</button></div></form>`,
+        `<form class="stack" data-form="withdraw" data-index="${i}"><p>${esc(mine[i].id)} · ${esc(mine[i].title)}</p>${area('Reason', 'reason', '', 'Tell the editorial office why you want to withdraw', 'required')}${mine[i].people.length > 1 ? `<p class="callout">All authors should agree before you send this. We will email the other authors: ${mine[i].people.filter((p) => p !== correspondingOf(mine[i])).map((p) => esc(p.name)).join(', ')}.</p>` : ''}<p class="muted small">The editorial office confirms the request. Open reviews and reminders then stop.</p><div class="actions end">${btn('close', 'Cancel', 'btn outline')}<button class="btn danger">Send request</button></div></form>`,
       );
     case 'addAuthor':
       captureDraft();
@@ -747,13 +760,9 @@ function moreAct(op, id, i, el, name) {
     case 'addAccount':
       return modal(
         lang('邀请账号', 'Invite account'),
-        `<form class="stack" data-form="account">${input(lang('姓名', 'Name'), 'name', '', '', 'required')}${input(lang('邮箱', 'Email'), 'email', '', '', 'type="email" required')}<label class="field">${lang('角色', 'Role')}<select name="role">${Object.entries(
-          roleNames,
-        )
-          .map(([en, z]) => opt(en, lang(z, en)))
-          .join(
-            '',
-          )}</select></label><label class="field">${lang('期刊范围', 'Journal')}<select name="scope">${journals.map((j) => opt(j.code, j.name)).join('')}</select></label><button class="btn">${lang('发送邀请（演示）', 'Send invitation (demo)')}</button></form>`,
+        `<form class="stack" data-form="account">${input(lang('姓名', 'Name'), 'name', '', '', 'required')}${input(lang('邮箱', 'Email'), 'email', '', '', 'type="email" required')}<label class="field">${lang('角色', 'Role')}<select name="role">${sysRoles()
+          .map((v) => opt(v, lang(roleNames[v], v)))
+          .join('')}</select></label><label class="field">${lang('期刊范围', 'Journal')}<select name="scope">${journals.map((j) => opt(j.code, j.name)).join('')}</select></label><button class="btn">${lang('发送邀请（演示）', 'Send invitation (demo)')}</button></form>`,
       );
     case 'toggleAccount': {
       const a = accounts[i];
@@ -761,7 +770,7 @@ function moreAct(op, id, i, el, name) {
       record(
         'action',
         (a.active ? 'Account activated: ' : 'Account deactivated, open tasks transferred: ') + a.name,
-        'Grace Liu',
+        adminName(),
       );
       render(false);
       return toast(
@@ -789,7 +798,10 @@ function moreAct(op, id, i, el, name) {
     case 'verified':
       if (pendingMe) authorMe = pendingMe;
       signedIn = true;
-      return startJ(i);
+      return enterDesk(i);
+    case 'signOut':
+      signedIn = false;
+      return route[0] === 'submission' ? render() : go('submission');
   }
 }
 
@@ -814,6 +826,7 @@ function moreSubmit(f, d, fd) {
     }
     case 'withdraw': {
       const s = mine[k];
+      if (!canAct(s)) return toast('Only the corresponding author can request withdrawal.');
       if (!submissions.some((x) => x.id === s.id))
         submissions.unshift({ ...s, authors: s.authors || 'Mina Chen', reviewers: [] });
       s.beforeWithdrawal = s.status;
@@ -824,29 +837,23 @@ function moreSubmit(f, d, fd) {
         'Withdrawal requested by the author',
       );
       record('email', 'Withdrawal request · ' + s.id, 'Editorial office');
+      notifyCoauthors(s, 'withdrawal requested');
       render(false);
       return toast('Withdrawal request sent');
-    }
-    case 'declineForm': {
-      const t = tasks[k];
-      updateTask(t, { status: 'Declined', declineReason: d.reason, suggestion: d.suggest });
-      record('email', 'Invitation declined · ' + t.id, 'Handling editor');
-      render(false);
-      return toast('Invitation declined');
     }
     case 'ext': {
       const t = tasks[reviewIndex];
       if (+d.days > extensionLimit(t) || !Number.isInteger(+d.days) || +d.days < 1) return;
       t.ext = { days: +d.days, reason: d.reason };
       if (t.r) Object.assign(t.r, { status: 'Extension requested', ext: t.ext });
-      record('email', 'Extension request · ' + t.id, 'Handling editor');
+      record('email', 'Extension request · ' + t.id, 'Managing editor');
       render(false);
       return toast('Extension request sent to the editor');
     }
     case 'rwithdraw':
       updateTask(tasks[reviewIndex], { status: 'Withdrawn', note: 'Reviewer withdrew: ' + d.reason });
-      record('email', 'Reviewer withdrew · ' + tasks[reviewIndex].id, 'Handling editor');
-      go('desk/reviewer/completed');
+      record('email', 'Reviewer withdrew · ' + tasks[reviewIndex].id, 'Managing editor');
+      render();
       return toast('You have withdrawn. The editor will invite another reviewer.');
     case 'assign': {
       const a = pubArticle(k);
@@ -885,9 +892,10 @@ function moreSubmit(f, d, fd) {
         review: +d.review,
         min: Math.max(2, +d.min),
         extension: +d.extension,
+        linkDays: +d.linkDays,
         decl: fd.getAll('decl'),
       });
-      record('action', 'Submission settings updated: ' + journals[setJ].name, 'Grace Liu');
+      record('action', 'Submission settings updated: ' + journals[setJ].name, adminName());
       return toast(
         lang(
           '设置已保存，只对之后进入该阶段的稿件生效',
@@ -896,7 +904,7 @@ function moreSubmit(f, d, fd) {
       );
     }
     case 'account':
-      accounts.push({ name: d.name, email: d.email, role: d.role, scope: d.scope, active: true });
+      accounts.push({ name: d.name, email: d.email, role: d.role, scope: ['Platform administrator', 'System administrator'].includes(d.role) ? 'Platform' : d.scope, active: true, sys: sysKey() });
       record('email', 'Account invitation', d.email);
       render(false);
       return toast(lang('邀请已记录（演示）', 'Invitation recorded (demo)'));
@@ -919,10 +927,11 @@ function moreSubmit(f, d, fd) {
       }
       if (d.email !== authorMe.email) authorMe = { name: '', email: d.email, aff: '' };
       signedIn = true;
-      return startJ(id);
+      return enterDesk(id);
     }
   }
 }
+const enterDesk = (id) => (journals[id] ? startJ(id) : go('desk/author'));
 function moreChange(t) {
   if (t.name === 'exception') {
     const o = $('option[value="Accept"]', t.form);

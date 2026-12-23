@@ -1,13 +1,15 @@
 // 原型路由：同一页内切换站点保留本次会话，独立打开或刷新后重置。
 function render(reset = true) {
   dialog.close();
+  // 重绘前先存下未提交的评审内容，申请延期等操作不会丢失已填文字。
+  if ($('[data-form="review"]')) storeReview($('[data-form="review"]'));
   const start = document.documentElement.dataset.entry || '';
   const [path, params] = (location.hash || start).replace(/^#\/?/, '').split('?');
   route = path.split('/');
   query = new URLSearchParams(params || '');
   const key = route[0];
   document.documentElement.lang =
-    key === 'design' || key === 'mobile' || localized(key) || (key === 'admin' && zh) ? 'zh-CN' : 'en';
+    key === 'design' || key === 'mobile' || localized(key) || (isAdmin() && zh) ? 'zh-CN' : 'en';
   // 嵌入移动端展示页的手机框时隐藏中文演示导航。
   const embedded = window.self !== window.top;
   document.documentElement.classList.toggle('embedded', embedded);
@@ -18,15 +20,19 @@ function render(reset = true) {
         ? deskPage()
         : key === 'preview'
           ? previewPage()
-          : key === 'admin'
+          : isAdmin()
             ? adminPage()
             : key === 'design'
               ? designPage()
               : key === 'invitation'
                 ? invitationPage()
-                : key === 'preview-journal'
-                  ? journalPreview()
-                  : publicPage();
+                : key === 'review'
+                  ? reviewPage()
+                  : key === 'submission'
+                    ? submissionPage()
+                    : key === 'preview-journal'
+                      ? journalPreview()
+                      : publicPage();
   app.innerHTML = (embedded ? '' : demoNav(key)) + view + (compare && !key ? switcher() : '');
   const title = $('h1')?.innerText.replaceAll('\n', ' ') || 'Meridian Scientific Press';
   document.title = title + ' · MSP';
@@ -75,8 +81,8 @@ function chooseJournal() {
 function startJ(id, force = false) {
   const j = journals[id];
   if (!j?.live || !j.open) return toast('This journal is not accepting submissions.');
-  // 未登录先登录，登录后仍锁定所选期刊。
-  if (!signedIn) return signInModal(+id);
+  // 未登录先到投审稿系统登录，登录后仍锁定所选期刊。
+  if (!signedIn) return route[0] === 'desk' ? signInModal(+id) : go(signPath(+id));
   if (draft && !force)
     return modal(
       'A draft is already open',
@@ -166,6 +172,10 @@ function act(name, el) {
     pageAction(op, id, i, el) ||
     guideAction(op, id, i, parts) ||
     reviewerAct(op, id, i, parts) ||
+    reviewAction(op, id, i, el) ||
+    authorsAction(op, id, i, parts) ||
+    managingAction(op, id, i, parts) ||
+    journalPageAction(op, id, i, parts) ||
     manageAction(op, id, i, parts, el)
   )
     return;
@@ -250,9 +260,9 @@ function act(name, el) {
       break;
     case 'select':
       selected = i;
-      if (route[2]) {
+      if (route[2] !== 'queue') {
         searchText = queueStatus = queueDate = queueJ = '';
-        go('desk/editor');
+        go('desk/editor/queue');
       } else {
         refreshQ();
         if (innerWidth <= 930) $('#reviewers').scrollIntoView({ behavior: 'smooth' });
@@ -293,24 +303,15 @@ function act(name, el) {
       render();
       break;
     case 'review':
-      // 只能打开当前登录邮箱名下的评审任务。
+      // 工作台内打开：已登录受邀邮箱，不受邮件链接有效期限制。
       if (taskEmail(tasks[i]) !== normEmail(reviewerSession.email)) return toast('Sign in with the invited email to open this review.');
-      reviewIndex = i;
-      go('desk/reviewer/review');
+      tasks[i].unlocked = true;
+      reviewTab = 'proof';
+      go('review/' + reviewToken(tasks[i]));
       break;
     case 'accept':
-      acceptInvitation(i);
-      break;
     case 'decline':
-      modal(
-        'Decline invitation?',
-        `<form class="stack" data-form="declineForm" data-index="${i}"><p>${esc(tasks[i].title)}</p><label class="field">Reason<select name="reason" required>${['Too busy at the moment', 'Outside my expertise', 'Conflict of interest', 'Other'].map((v) => opt(v, v)).join('')}</select></label>${input('Suggest another reviewer (optional)', 'suggest', '', 'Name and email')}<div class="actions end">${btn('close', 'Cancel', 'btn outline')}<button class="btn">Decline</button></div></form>`,
-      );
-      break;
-    case 'declined':
-      updateTask(tasks[i], { status: 'Declined' });
-      render();
-      toast('Invitation declined');
+      go('invitation/' + taskToken(tasks[i]) + '/' + (op === 'accept' ? 'agree' : 'decline'));
       break;
     case 'reviewDraft':
       storeReview($('[data-form=review]'));
@@ -320,8 +321,8 @@ function act(name, el) {
       {
         const corrected = tasks[reviewIndex]?.status === 'Reopened';
         if (!completeTask(tasks[reviewIndex])) return;
-        record('email', (corrected ? 'EMAIL_REVIEW_CORRECTED_NOTICE · ' : 'EMAIL_REVIEW_SUBMITTED_NOTICE · ') + tasks[reviewIndex].id, 'Handling editor');
-        go('desk/reviewer/completed');
+        record('email', (corrected ? 'EMAIL_REVIEW_CORRECTED_NOTICE · ' : 'EMAIL_REVIEW_SUBMITTED_NOTICE · ') + tasks[reviewIndex].id, 'Managing editor');
+        go('review/' + reviewToken(tasks[reviewIndex]));
         toast(corrected ? 'Corrected review resubmitted and locked' : 'Review submitted and locked');
       }
       break;
@@ -422,7 +423,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.type === 'file' && t.parentElement.matches('.file-pick'))
-    t.nextElementSibling.textContent = t.files[0]?.name || 'Choose file';
+    t.nextElementSibling.textContent = t.files[0]?.name || lang('选择文件', 'Choose file');
   if (t.dataset.filter) {
     const u = new URLSearchParams(query);
     if (t.value) u.set(t.dataset.filter, t.value);
@@ -448,6 +449,9 @@ document.addEventListener('submit', (e) => {
     paymentSubmit(f, d, fd) ||
     pageSubmit(f, d, fd) ||
     reviewerSubmit(f, d, fd) ||
+    reviewSubmitForms(f, d) ||
+    managingSubmit(f, d, fd) ||
+    journalPageSubmit(f, d, fd, e.submitter) ||
     manageSubmit(f, d, fd)
   )
     return;
@@ -479,10 +483,6 @@ document.addEventListener('submit', (e) => {
     case 'supplement':
       authorFiles(f, fd, d);
       break;
-    case 'review':
-      storeReview(f);
-      reviewSummary(tasks[reviewIndex]);
-      break;
     case 'production': {
       saveProduction(f);
       const p = production[prodIndex];
@@ -504,7 +504,7 @@ document.addEventListener('submit', (e) => {
 });
 window.addEventListener('hashchange', () => render());
 matchMedia('(max-width:760px)').addEventListener('change', () => {
-  if (['desk', 'admin'].includes(route[0])) {
+  if (['desk', 'admin', 'office'].includes(route[0])) {
     captureDraft();
     render(false);
   }

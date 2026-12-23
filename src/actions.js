@@ -29,9 +29,12 @@ function flowAction(op, id, i, el, name) {
           k === ms.v
             ? ms.reviewers.filter((r) => r.status === 'Submitted')
             : ms.rounds.find((v) => v.v === k).reports;
-      showFile(rev[+parts[3]].attachment);
+      showFile(rev[+parts[3]][parts[4] || 'attachment']);
       break;
     }
+    case 'letterFile':
+      showFile(mine[i].letters[k].files[+parts[3]]);
+      break;
     case 'edfile':
       showFile(editFiles(submissions[i])[k]);
       break;
@@ -46,9 +49,8 @@ function flowAction(op, id, i, el, name) {
       break;
     case 'process':
       // 快捷入口：parts = process:<result|stage>:<key>
-      resultFilter.process = id === 'result' ? parts[2] : '';
-      progressFilter.process = id === 'stage' ? parts[2] : '';
-      listQuery.process = '';
+      msQuery = { ...blankQuery(), [id]: parts[2] };
+      msTab = '';
       go('desk/editor/process');
       break;
     case 'lf': {
@@ -63,16 +65,12 @@ function flowAction(op, id, i, el, name) {
       localize(region || document.body);
       break;
     }
-    case 'assigned':
-      assignedOnly = !assignedOnly;
-      render(false);
-      break;
     case 'boardMember':
       boardForm(i);
       break;
     case 'assignEditor':
       modal(
-        'Assign handling editor',
+        'Assign managing editor',
         `<form data-form="handler" class="stack" data-i="${i}">${selectField(
           'Editor',
           'editor',
@@ -80,7 +78,7 @@ function flowAction(op, id, i, el, name) {
             .filter(
               (a) =>
                 a.active &&
-                (a.roles || [a.role]).includes('Handling editor') &&
+                (a.roles || [a.role]).includes('Managing editor') &&
                 scopeIncludes(a, submissions[i].j),
             )
             .map((a) => a.name),
@@ -102,7 +100,7 @@ function flowAction(op, id, i, el, name) {
       break;
     case 'taskFile': {
       let t = tasks[reviewIndex];
-      if (t.status !== 'Accepted') break;
+      if (!['Accepted', 'Reopened'].includes(t.status)) break;
       const files = t.s?.versions?.at(-1)?.files || [];
       const file =
         files[Number(id) || 0] ||
@@ -111,7 +109,7 @@ function flowAction(op, id, i, el, name) {
       break;
     }
     case 'person':
-      if (pool[i].pending && route[0] === 'admin') {
+      if (pool[i].pending && isAdmin()) {
         personModal(i);
         $('.modal-body', dialog).insertAdjacentHTML(
           'beforeend',
@@ -168,7 +166,7 @@ let contactDraft = null;
 const contactSubject = (m) => `[${m.id}] ${m.title}`;
 function contactForm(i, keep = null) {
   // 从页头进入时未指定稿件：默认第一篇已提交的稿件，可在表单中切换。
-  if (!mine[i] || mine[i].status === 'Draft') i = mine.findIndex((x) => x.status !== 'Draft');
+  if (!mine[i] || !canAct(mine[i])) i = mine.findIndex(canAct);
   const m = mine[i];
   if (!m) return toast('No submitted manuscripts yet.');
   const j = journals[m.j];
@@ -177,7 +175,7 @@ function contactForm(i, keep = null) {
     `<form data-form="contact" class="stack mail-form" data-i="${i}"><div class="mail-meta"><span>To</span><b>${esc(j.name)} editorial office &lt;${esc(j.email)}&gt;</b><span>Reply-to</span><b>${esc(authorMe.name || 'Author')} &lt;${esc(authorMe.email)}&gt;</b></div>${selectField(
       'Manuscript',
       'ms',
-      mine.filter((x) => x.status !== 'Draft').map((x) => [mine.indexOf(x), x.id + ' · ' + x.title]),
+      mine.filter(canAct).map((x) => [mine.indexOf(x), x.id + ' · ' + x.title]),
       i,
     )}${input('Subject', 'subject', keep?.subject ?? contactSubject(m), '', 'required')}${area('Message', 'message', keep?.message || '', 'Write your question for the editorial office.', 'required')}${input('Telephone (optional)', 'phone', keep?.phone ?? authorMe.phone ?? '', 'Include country code', 'type="tel"')}<div class="mail-foot small muted"><b>Added automatically</b><br>Manuscript ID · ${esc(m.id)}<br>Title · ${esc(m.title)}<br>Journal · ${esc(j.name)}<br>Author · ${esc(authorMe.name || '—')} · ${esc(authorMe.email)}</div><p class="muted small">${icon('Mail', 14)} Sent as an email in English. Replies come to your email address. Demo only · no email is sent.</p><div class="actions end">${btn('close', 'Cancel', 'btn outline')}<button class="btn">Preview email ${arrow}</button></div></form>`,
   );
@@ -276,8 +274,7 @@ function finishScreen(key) {
       'afterend',
       '<small class="muted" id="draft-state">Auto-save · this tab only</small>',
     );
-  if (key === 'desk' && route[1] === 'editor' && route[2] === 'process' && mobile())
-    $$('.ledger-row').forEach((x) => x.classList.add('compact'));
+  paintTrend();
   if (
     route[0] === 'desk' &&
     route[1] === 'editor' &&

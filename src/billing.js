@@ -36,10 +36,12 @@ for (const p of production) {
   submissions.push(m);
   ensureBilling(p);
   if (!p.published) {
-    p.proof = 'Awaiting author';
-    p.proofV = 1;
-    p.proofDue = fmt(addDays(new Date(), 5));
-    mine.push({ ...m, authorHistory: [...m.history] });
+    if (!p.prepStage) {
+      p.proof = 'Awaiting author';
+      p.proofV = 1;
+      p.proofDue = fmt(addDays(new Date(), 5));
+    }
+    if (m.authors.includes('Mina Chen')) mine.push({ ...m, authorHistory: [...m.history] });
   } else {
     p.bill.status = 'Paid';
     p.proof = 'Approved';
@@ -60,7 +62,7 @@ const billingLink = (s) => {
 };
 let billIndex = 0;
 function billingPage(staff) {
-  const list = production.filter((p) => staff || mine.some((m) => m.id === p.id));
+  const list = production.filter((p) => staff || mine.some((m) => m.id === p.id && canAct(m)));
   if (!list.includes(production[billIndex])) billIndex = production.indexOf(list[0]);
   const p = production[billIndex];
   if (!p) return empty('No invoices yet');

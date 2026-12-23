@@ -17,6 +17,7 @@ const allowedPapers = (p, all) => p.papers.filter((x) => all || editorJournals.i
 const isDraft = (s) => ['Decision draft', 'Awaiting sign-off'].includes(s.status);
 const canInvite = (s) =>
   !!s &&
+  !s.unconfirmed &&
   ['Initial check', 'In review', 'Revision received', 'Decision draft', 'Awaiting sign-off'].includes(
     s.status,
   ) &&
@@ -94,13 +95,6 @@ function verification(id, resend = false) {
 function graphicFields(d = {}) {
   return `<div class="file-group stack"><h3>Figures & tables</h3><p class="muted">Upload individual files. Use high-resolution figures (at least 300 dpi) and number each caption.</p>${['figures', 'tables'].map((k, i) => upload(i ? 'Tables' : 'High-resolution figures', k, i ? '.xlsx,.docx,.csv,.pdf' : '.jpg,.jpeg,.png,.tif,.tiff,.pdf', true) + `<small class="muted">${(d[k] || []).map((f) => esc(f.name)).join(' · ')}</small>`).join('')}${area('Numbers and captions', 'captions', d.captions, 'Figure 1. …   Table 1. …')}</div>`;
 }
-function preferences(d) {
-  return section(
-    'Reviewer preferences (optional)',
-    `<p class="muted">Suggest or exclude up to two people per group. Names, affiliations and email addresses are only visible to editors.</p>${area('Suggested reviewers', 'suggested', d.suggested, 'One person per line', 'rows="2"')}${area('Reviewers to exclude and reasons', 'excluded', d.excluded, 'One person per line', 'rows="2"')}`,
-    !!(d.excluded || d.suggested),
-  );
-}
 function filesValid(d) {
   const max = +cfg(d.j).maxSize || 50;
   if (
@@ -129,7 +123,7 @@ function filesValid(d) {
 function submissionReview(d) {
   const rows = [
     ['Journal & type', [journals[d.j]?.name, d.type, d.source, d.special && 'Special issue · ' + d.special]],
-    ['Manuscript', [d.title, d.abstract, d.keys, d.suggested, d.excluded]],
+    ['Manuscript', [d.title, d.abstract, d.keys]],
     [
       'Authors',
       d.people
@@ -147,6 +141,13 @@ function submissionReview(d) {
             .join(' · '),
         )
         .concat(d.fund),
+    ],
+    [
+      'Reviewers',
+      [
+        ...filledPeople(d.suggested).map((p) => 'Suggested · ' + [p.name, p.org, p.email, p.reason].filter(Boolean).join(' · ')),
+        ...filledPeople(d.excluded).map((p) => 'Exclude · ' + [p.name, p.org, p.email, p.reason].filter(Boolean).join(' · ')),
+      ],
     ],
     [
       'Files',
@@ -185,6 +186,9 @@ function authorState(s) {
     Published: 'The article is now available on the journal website.',
     Withdrawn: 'The editorial office has closed this submission.',
     Rejected: 'The editorial decision has been issued.',
+    // 通讯作者在这两种状态下看到的是表单，以下文字只给共同作者。
+    'Revision required': 'The editor has asked for a revision. The corresponding author will submit it.',
+    'Files requested': 'The editorial office has asked for more files. The corresponding author will upload them.',
   };
   return (
     '<p>' +
@@ -197,10 +201,9 @@ function authorSchedule(s) {
   return `<div class="progress-line">${['Submitted', s.v > 1 ? 'Revision V' + s.v : 'Technical check', s.status].map((t) => `<span>${icon('CircleCheck', 15)} ${esc(t)}</span>`).join('')}</div>${s.versions?.length ? section('Submission history', s.versions.map((v) => `<p>V${v.v} · ${esc(v.files.map((f) => f.name).join(', ') || 'Original submission')}</p>`).join('')) : ''}`;
 }
 // —— 编辑端分类：处理结果与当前进度为两个维度，可叠加（如「录用 + 已发表」）。撤稿申请待处理与已撤稿分开 ——
-let assignedOnly = false;
-const listQuery = { invitations: '', decisions: '', process: '' };
-const resultFilter = { decisions: 'drafts', process: '' },
-  progressFilter = { decisions: '', process: '' };
+const listQuery = { invitations: '', decisions: '' };
+const resultFilter = { decisions: 'drafts' },
+  progressFilter = { decisions: '' };
 const resultOpts = [
   ['', 'All results'],
   ['drafts', 'Decision drafts'],
@@ -271,9 +274,7 @@ function scoped(kind) {
     .map((s, i) => ({ s, i }))
     .filter(
       ({ s }) =>
-        editorJournals.includes(s.j) &&
-        matchQuery(s, listQuery[kind]) &&
-        (kind !== 'process' || !assignedOnly || s.handler === me().name),
+        editorJournals.includes(s.j) && matchQuery(s, listQuery[kind]),
     );
 }
 function chipRow(kind, dim, opts, current, base) {
@@ -322,8 +323,7 @@ function listRegion(kind) {
   const chips =
     chipRow(kind, 'result', resultOpts, resultFilter[kind], base.filter(({ s }) => stageMatch(s, progressFilter[kind]))) +
     chipRow(kind, 'stage', stages, progressFilter[kind], base.filter(({ s }) => resultMatch(s, resultFilter[kind])));
-  if (kind === 'decisions')
-    return `${chips}<div class="panel stack">${
+  return `${chips}<div class="panel stack">${
       list
         .map(
           ({ s, i }) =>
@@ -331,26 +331,6 @@ function listRegion(kind) {
         )
         .join('') || '<p>No matching manuscripts</p>'
     }</div>`;
-  return `${chips}<div class="ledger panel"><div class="ledger-row head"><span>Manuscript</span><span>Editorial stage</span><span>Invoice</span><span>Proof</span><span>Publication</span></div><div>${
-    list
-      .sort((a, b) => Number(!!linkedProduction(b.s)) - Number(!!linkedProduction(a.s)))
-      .map(({ s, i }) => {
-        const p = liveProduction(s);
-        return `<button class="ledger-row ${mobile() ? 'compact' : ''}" data-act="details:${i}"><span><small>${esc(s.id)} · V${s.v} · ${esc(s.authors)}</small><strong>${esc(s.title)}</strong><small>${esc(s.handler || 'Unassigned')}${s.handler === me().name ? ' (you)' : ''} · ${esc(s.date)}</small></span><span>${status(s.status)}</span><span>${esc(p?.bill?.status || '—')}</span><span>${esc(p?.proof || '—')}</span><span>${esc(p?.published ? 'Published' : p?.held ? 'On hold' : p ? 'Production' : '—')}</span></button>`;
-      })
-      .join('') || empty('No matching manuscripts')
-  }</div></div>`;
-}
-function processPage() {
-  return (
-    workTitle(
-      'Process manuscripts',
-      btn('assigned', icon('UserRound', 16) + (assignedOnly ? 'Show all' : 'Assigned to me'), 'btn outline' + (assignedOnly ? ' on-state' : '')),
-      `Signed in as ${esc(me().name)} · ${assignedOnly ? 'showing manuscripts you handle' : 'showing all manuscripts in your journals'}`,
-    ) +
-    listSearch('process') +
-    `<div id="list-region">${listRegion('process')}</div>`
-  );
 }
 function roundPanel(s) {
   return (s.rounds || [])
@@ -362,7 +342,7 @@ function roundPanel(s) {
             x.reports
               .map(
                 (r, k) =>
-                  `<article class="recap"><h4>Reviewer ${k + 1} · ${esc(r.recommendation || 'Review report')}</h4><p>${esc([r.rating, r.impact, r.originality, r.english, r.again].filter(Boolean).join(' · '))}</p><p><b>To the author</b> · ${esc(r.publicNote)}</p><p><b>Confidential</b> · ${esc(r.privateNote || 'None')}</p>${r.attachment?.size ? btn('annotation:' + submissions.indexOf(s) + ':' + x.v + ':' + k, icon('Download') + ' ' + esc(r.attachment.name), 'link') : ''}${r.revisions?.length ? `<p class="badge amber">Corrected report</p>${revisionTrail(r)}` : ''}</article>`,
+                  `<article class="recap"><h4>Reviewer ${k + 1}</h4>${reportFacts({ ...r, publicNote: r.publicNote || (r.authorFile ? '' : sampleComments[k % 3]) }, (key, f) => btn(['annotation', submissions.indexOf(s), x.v, k, key].join(':'), icon('Download', 15) + ' ' + esc(f.name), 'link'))}${r.revisions?.length ? `<p class="badge amber">Corrected report</p>${revisionTrail(r)}` : ''}</article>`,
               )
               .join(''),
           )
@@ -372,8 +352,9 @@ function roundPanel(s) {
 }
 function editorSections(s, i) {
   const j = s.submission;
-  return `<p class="muted">Handling editor · ${esc(s.handler || 'Unassigned')}</p><div class="row desktop">${canInvite(s) ? btn('assignEditor:' + i, 'Assign editor', 'link') : ''}${s.status === 'Files requested' ? btn('requestAgain:' + i, 'Remind author', 'btn outline sm') : ''}${s.status === 'Revision received' ? btn('decision:' + i, 'Review response', 'btn outline sm') : ''}</div>
- ${j ? section('Submission details', `<p class="muted small">Source · ${esc(s.source || 'Direct submission')}${s.special ? ' · Special issue · ' + esc(s.special) : ''}</p><p>${esc(j.abstract)}</p><p>Funding · ${esc(j.fund || '—')}</p><p>Suggested · ${esc(j.suggested || '—')}</p><p>Excluded · ${esc(j.excluded || '—')}</p><p>${esc([j.ethicsNo, j.trialNo, j.ai].filter(Boolean).join(' · '))}</p>`) : ''}
+  return `<p class="muted">Managing editor · ${esc(s.handler || 'Unassigned')}</p><div class="row desktop">${canInvite(s) ? btn('assignEditor:' + i, 'Assign editor', 'link') : ''}${s.status === 'Files requested' ? btn('requestAgain:' + i, 'Remind author', 'btn outline sm') : ''}${s.status === 'Revision received' ? btn('decision:' + i, 'Review response', 'btn outline sm') : ''}</div>
+ ${j ? section('Submission details', `<p class="muted small">Source · ${esc(s.source || 'Direct submission')}${s.special ? ' · Special issue · ' + esc(s.special) : ''}</p><p>${esc(j.abstract)}</p><p>Funding · ${esc(j.fund || '—')}</p><p>${esc([j.ethicsNo, j.trialNo, j.ai].filter(Boolean).join(' · '))}</p>`) : ''}
+ ${prefSummary(s)}
  ${editorFiles(s, i)}
  ${section('Reviewer invitations · ' + s.reviewers.length, s.reviewers.map((r, k) => personRow(r, k)).join('') || '<p>No invitations sent.</p>', s.status === 'In review')}
  ${roundPanel(s)}${s.letters?.length ? section('Decision history', s.letters.map((l) => `<p><b>${esc(l.type)} · ${esc(l.date)}</b><br>${esc(l.text)}</p>`).join('')) : ''}`;
@@ -415,7 +396,7 @@ function boardPage() {
       boardMembers(boardJ)
         .map(
           (m, i) =>
-            `<div class="between"><div class="grow"><small>${esc(m.role)}</small><h3>${esc(m.name)}</h3><p class="muted">${esc([m.org, m.country].filter(Boolean).join(' · '))}</p><p class="small ${m.email ? 'muted' : 'warn-text'}">${m.email ? icon('Mail', 14) + ' ' + esc(m.email) : 'No email on record · add one in Admin › Journals before inviting'}</p></div>${btn('boardMember:' + i, 'Invite to review ' + arrow, 'btn outline sm', m.email ? '' : 'disabled')}</div>`,
+            `<div class="between"><div class="grow"><small>${esc(m.role)}</small><h3>${esc(m.name)}</h3><p class="muted">${esc([m.org, m.country].filter(Boolean).join(' · '))}</p><p class="small ${m.email ? 'muted' : 'warn-text'}">${m.email ? icon('Mail', 14) + ' ' + esc(m.email) : 'No email on record · add one under Journal page before inviting'}</p></div>${btn('boardMember:' + i, 'Invite to review ' + arrow, 'btn outline sm', m.email ? '' : 'disabled')}</div>`,
         )
         .join('') || '<p>No board members recorded.</p>'
     }</div>`
@@ -426,19 +407,21 @@ function boardForm(i) {
   if (!m?.email) return toast('Add an email for this member first.');
   const open = submissions.filter((s) => s.j === boardJ && canInvite(s));
   const own = open.filter((s) => authoredBy(s, m)),
-    invited = open.filter((s) => !own.includes(s) && s.reviewers.some((r) => normEmail(r.email) === normEmail(m.email) && !closedReview.includes(r.status))),
-    ok = open.filter((s) => !own.includes(s) && !invited.includes(s));
+    barred = open.filter((s) => !own.includes(s) && prefMatch(s, m, 'excluded')),
+    invited = open.filter((s) => !own.includes(s) && !barred.includes(s) && s.reviewers.some((r) => normEmail(r.email) === normEmail(m.email) && !closedReview.includes(r.status))),
+    ok = open.filter((s) => !own.includes(s) && !barred.includes(s) && !invited.includes(s));
   modal(
     esc(m.name),
-    `<form class="stack" data-form="boardInvite" data-i="${i}"><p>${esc([m.role, m.org, m.country].filter(Boolean).join(' · '))}</p><div class="callout">${icon('Mail', 15)} Invitation email · <b>${esc(m.email)}</b><br><span class="small">From the board record. The reviewer workspace opens when this email accepts.</span></div>${selectField('Manuscript', 'ms', [['', ok.length ? 'Select a manuscript' : 'No manuscripts available'], ...ok.map((s) => [submissions.indexOf(s), s.id + ' · ' + s.title])], '', 'required')}${
-      own.length || invited.length
-        ? `<div class="muted small">${own.map((s) => `<p>${icon('Ban', 14)} ${esc(s.id)} · not offered: ${esc(m.name)} is an author</p>`).join('')}${invited.map((s) => `<p>${icon('Clock3', 14)} ${esc(s.id)} · already invited</p>`).join('')}</div>`
+    `<form class="stack" data-form="boardInvite" data-i="${i}"><p>${esc([m.role, m.org, m.country].filter(Boolean).join(' · '))}</p><div class="callout">${icon('Mail', 15)} Invitation email · <b>${esc(m.email)}</b><br><span class="small">From the board record. The review link goes to this address.</span></div>${selectField('Manuscript', 'ms', [['', ok.length ? 'Select a manuscript' : 'No manuscripts available'], ...ok.map((s) => [submissions.indexOf(s), s.id + ' · ' + s.title])], '', 'required')}${
+      own.length || invited.length || barred.length
+        ? `<div class="muted small">${own.map((s) => `<p>${icon('MinusCircle', 14)} ${esc(s.id)} · not offered: ${esc(m.name)} is an author</p>`).join('')}${barred.map((s) => `<p>${icon('MinusCircle', 14)} ${esc(s.id)} · ${lang('作者要求回避', 'excluded by the authors')}</p>`).join('')}${invited.map((s) => `<p>${icon('Clock3', 14)} ${esc(s.id)} · already invited</p>`).join('')}</div>`
         : ''
     }${checkField('I have checked this email belongs to ' + m.name + '.', 'verified', true)}<button class="btn" ${ok.length ? '' : 'disabled'}>Continue to invitation ${arrow}</button></form>`,
   );
 }
 const eligible = (s, p) =>
-  !(s.people || []).some((a) => a.email.toLowerCase() === p.email.toLowerCase()) &&
+  !prefMatch(s, p, 'excluded') &&
+  !(s.people || []).some((a) => a.email && a.email.toLowerCase() === p.email.toLowerCase()) &&
   !s.authors
     .toLowerCase()
     .split(/,\s*/)
@@ -451,19 +434,22 @@ function openInvitation(s, member) {
   const c = rulesFor(s),
     reply = addDays(new Date(), +c.reply),
     period = s.v > 1 ? 10 : +c.review;
-  const all = editorPool().filter((p) => eligible(s, p)),
+  // 作者推荐的专家排在最前。
+  const all = editorPool()
+      .filter((p) => eligible(s, p))
+      .sort((a, b) => !!prefMatch(s, b, 'suggested') - !!prefMatch(s, a, 'suggested')),
     elig = all.filter((p) => !p.pending),
     held = all.length - elig.length;
   modal(
     'Invite reviewers',
     `<form class="stack" data-form="invite"><p><b>${esc(s.id)}</b> · ${esc(s.title)}</p><div class="callout">Invite a group together. After two accept, remaining invitations close. You can invite additional reviewers later.</div>
- <p class="muted small">Recommended initial shortlist: four or more candidates. Verify the editor-in-chief’s approval before sending.</p>${s.submission?.excluded ? `<p>Excluded: ${esc(s.submission.excluded)}</p>` : ''}
+ <p class="muted small">Recommended initial shortlist: four or more candidates. Verify the editor-in-chief’s approval before sending.</p>${prefPicker(s)}
  ${section('Add an external reviewer', `<div class="two">${input('Full name', 'person', member?.name)}${input('Email', 'email', member?.email, '', 'type="email"')}</div>${input('Institution', 'org', member?.org)}`, !!member)}
  <label class="find wide-find">${icon('Search', 16)}<input type="search" id="invite-search" placeholder="Search expertise, paper titles or names"></label>
  ${held ? `<p class="muted small">${held} candidate${held > 1 ? 's' : ''} awaiting approval by the journal are not shown.</p>` : ''}<fieldset class="pick-list">${elig
    .map(
      (p) =>
-       `<label class="check"><input type="checkbox" name="who" value="${pool.indexOf(p)}"><span><b>${esc(p.name)}</b> · ${esc(p.org)}<small hidden>${esc(
+       `<label class="check"><input type="checkbox" name="who" value="${pool.indexOf(p)}"><span><b>${esc(p.name)}</b> · ${esc(p.org)} ${prefBadges(s, p)}<small hidden>${esc(
          allowedPapers(p, false)
            .map((x) => x.title + ' ' + x.keys)
            .join(' '),
@@ -481,13 +467,15 @@ function openInvitation(s, member) {
 function sendInvites(f, fd, d) {
   const s = submissions[selected];
   if (!canInvite(s)) return;
-  const group = fd.getAll('who').map((k) => pool[k]);
+  const group = fd.getAll('who').map((k) => (k.startsWith('sg:') ? prefsOf(s).suggested[+k.slice(3)] : pool[k]));
   if (d.email || d.person || d.org) {
     if (!d.email || !d.person.trim() || !d.org.trim())
       return feedback('Enter name, email and institution for the new reviewer.');
     group.push({ name: d.person.trim(), org: d.org.trim(), email: d.email.toLowerCase() });
   }
   if (!group.length) return feedback('Select or enter at least one person.');
+  const barred = group.find((p) => prefMatch(s, p, 'excluded'));
+  if (barred) return feedback(barred.name + ' was excluded by the authors and cannot be invited.');
   if (group.some((p) => !eligible(s, p)) || new Set(group.map((p) => p.email)).size !== group.length)
     return feedback('Check for an author, duplicate or existing invitation.');
   if (d.reply < iso(new Date()) || (d.due && d.reply >= d.due))
@@ -575,28 +563,6 @@ function extendForm(s, r, i) {
     `<form class="stack" data-form="extend" data-i="${i}">${input('Extra days', 'days', Math.min(max, 7), '', `type="number" min="1" max="${max}" required`)}<button class="btn">Extend deadline</button></form>`,
   );
 }
-function structuredReview(t) {
-  return `<h2>Review checklist</h2><div class="two">${[
-    ['Quality', 'quality', ['Yes', 'No']],
-    ['Original contribution', 'originality', ['Yes', 'No']],
-    ['Impact (1–5)', 'impact', [1, 2, 3, 4, 5]],
-    ['English', 'english', ['Clear', 'Minor edits', 'Major edits']],
-    ['Overall rating', 'rating', ['Good', 'Excellent', 'Fair', 'Poor']],
-    ['Review a revision?', 'again', ['Yes', 'No']],
-  ]
-    .map(([l, k, o]) => selectField(l, k, o, t[k] ?? (k === 'impact' ? 3 : o[0])))
-    .join(
-      '',
-    )}</div>${section('Other recommendations (optional)', input('Suggested journal for transfer', 'transfer', t.transfer) + input('Co-reviewer name', 'co', t.co) + input('Co-reviewer email', 'coemail', t.coemail, '', 'type="email"'))}`;
-}
-function reviewDownloads(t) {
-  const files = t.s?.versions?.at(-1)?.files || [];
-  return (
-    btn('taskFile:view', icon('BookOpen') + ' View manuscript', 'btn outline block') +
-    btn('taskFile:download', icon('Download') + ' Download manuscript', 'btn block') +
-    `<div class="stack"><h4>Review attachments</h4>${(files.length ? files.slice(1) : [{ name: 'Supporting notes · sample.pdf' }]).map((f, i) => btn('taskFile:' + (i + 1), icon('Download', 15) + esc(f.name), 'link file-name')).join('') || '<small>No additional files.</small>'}</div>`
-  );
-}
 function showFile(f, view = false) {
   if (!f) return;
   if (view) {
@@ -605,53 +571,10 @@ function showFile(f, view = false) {
     setTimeout(() => URL.revokeObjectURL(url), 100000);
   } else saveFile(f, f.name || 'sample.pdf');
 }
-function storeReview(form) {
-  const t = tasks[reviewIndex],
-    d = Object.fromEntries(new FormData(form));
-  if (!d.attachment?.size) delete d.attachment;
-  Object.assign(t, d);
-}
-function reviewSummary(t) {
-  modal(
-    'Review confirmation',
-    `<div class="stack"><h3>${esc(t.title)}</h3>${orderReviews(t)}<p>${esc(t.recommendation)} · ${esc(t.rating)} · Impact ${esc(t.impact)}/5</p><b>Comments to the author</b><p>${esc(t.publicNote)}</p><div class="callout">Confidential · editor only<br>${esc(t.privateNote || 'None')}</div><p class="muted">${esc(t.attachment?.name || 'No attachment')} · Submitted reports are locked.</p><div class="actions end">${btn('close', 'Make changes', 'btn outline')}${btn('lockReview', 'Confirm & submit review')}</div></div>`,
-  );
-}
 function completeTask(t) {
   if (!['Accepted', 'Reopened'].includes(t.status) || (t.r && (!canInvite(t.s) || t.s.v !== t.v))) return false;
   const corrected = t.status === 'Reopened';
-  const {
-    publicNote,
-    privateNote,
-    recommendation,
-    rating,
-    impact,
-    english,
-    originality,
-    again,
-    attachment,
-    quality,
-    co,
-    coemail,
-    transfer,
-  } = t;
-  updateTask(t, {
-    status: 'Submitted',
-    date: today(),
-    publicNote,
-    privateNote,
-    recommendation,
-    rating,
-    impact,
-    english,
-    originality,
-    again,
-    attachment,
-    quality,
-    co,
-    coemail,
-    transfer,
-  });
+  updateTask(t, { ...snapshot(t), status: 'Submitted', date: today() });
   if (corrected) updateTask(t, { resubmittedAt: today(), reopenReason: '' });
   if (t.s) syncMs(t.id, {}, (corrected ? 'Corrected report resubmitted for V' : 'Report received for V') + t.v);
   return true;

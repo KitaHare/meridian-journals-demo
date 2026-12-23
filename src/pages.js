@@ -90,7 +90,7 @@ const strategic = {
   services: [
     ['Journal Publishing Services', 'Peer review and editorial workflows for scholarly societies.', 'info/membership'],
     ['Publishing Consultation', 'Scope, editorial structure and publication policies.', 'info/contact'],
-    ['Submission Management System', 'Coordinated submissions, review and revision rounds.', 'desk/author'],
+    ['Submission Management System', 'Coordinated submissions, review and revision rounds.', 'submission'],
     ['Digital Publishing Platform', 'Article metadata, abstracts and PDF reading online.', 'articles'],
     ['Journal Hosting Services', 'A dedicated home for each journal, volume and issue.', 'journals'],
     ['Layout & Production Services', 'Typesetting, proof review and publication-ready files.', 'info/layout'],
@@ -105,7 +105,7 @@ let readerChinese = false,
 const localized = (key) =>
   key === 'desk'
     ? route[1] === 'editor' && editorChinese
-    : !['design', 'mobile', 'preview', 'admin', 'invitation', 'preview-journal'].includes(key) && readerChinese;
+    : !['design', 'mobile', 'preview', 'admin', 'office', 'submission', 'review', 'invitation', 'preview-journal'].includes(key) && readerChinese;
 const languageButton = () =>
   btn(
     'uiLanguage',
@@ -233,7 +233,7 @@ const words = {
   Reviewer: '审稿人',
   Author: '作者',
   Production: '出版中',
-  'Manuscript queue': '稿件队列',
+  'Manuscript queue': '审稿进度',
   'Process manuscripts': '稿件处理',
   'Reviewer invitations': '审稿邀请',
   Decisions: '稿件决定',
@@ -282,7 +282,7 @@ const words = {
   'Assigned to me': '由我负责',
   'Show all': '查看全部',
   'Awaiting author': '待作者校样',
-  'Handling editor': '责任编辑',
+  'Managing editor': '责任编辑',
   'Editor-in-chief · can sign': '主编 · 可签发',
   'Edit draft': '编辑草稿',
   'Preview letter': '预览决定信',
@@ -371,7 +371,7 @@ const words = {
     '姓名、单位、邮箱、期刊、研究方向、标题或关键词',
   'All invitations go out together. When two reviewers accept, the remaining pending invitations are cancelled; you can still invite more.':
     '同批邀请同时发出。两人接受后，其余未回复邀请自动取消，后续可补邀。',
-  'Handling editors draft decisions. Signing follows each journal’s policy.':
+  'Managing editors draft decisions. Signing follows each journal’s policy.':
     '责编草拟决定，按期刊规则授权签发。',
   Methods: '方法',
   Years: '年份',
@@ -467,7 +467,7 @@ for (const [k, v] of Object.entries({
   Unassigned: '未分配',
   'Invitations go to the email held in the board record. Manuscripts the member authored are not offered.': '邀审邮件发送到编委资料中登记的邮箱；该编委本人署名的稿件不会出现在可选列表中。',
   'No email on record': '未登记邮箱',
-  'add one in Admin › Journals before inviting': '请先在管理后台「期刊」中补充',
+  'add one under Journal page before inviting': '请先在「期刊主页」中补充',
   'Invitation email ·': '邀审邮箱 ·',
   'From the board record. The reviewer workspace opens when this email accepts.': '邮箱来自编委资料。该邮箱接受邀请后即开通审稿工作台。',
   'Continue to invitation': '继续填写邀请',
@@ -491,7 +491,7 @@ for (const [k, v] of Object.entries({
   'Draft your decision letter…': '撰写决定信…',
   'To: corresponding author': '收件人：通讯作者',
   'Reviewer identities and confidential comments are not included.': '不包含专家身份和保密意见。',
-  'You are acting as handling editor. Switch to editor-in-chief on the Decisions page to sign.': '当前以责任编辑身份操作。如需签发，请在「决定」页切换为主编。',
+  'You are acting as managing editor. Switch to editor-in-chief on the Decisions page to sign.': '当前以责任编辑身份操作。如需签发，请在「决定」页切换为主编。',
   'comments to the author': '给作者的意见',
   'Reopen for correction': '重开以更正',
   'Cancel reopening': '撤销重开',
@@ -521,14 +521,19 @@ for (const [k, v] of Object.entries({
   Source: '投稿渠道',
   'Direct submission': '直接投稿',
   'Invited by an editor': '编辑约稿',
-  'Special issue call for papers': '专刊征稿',
+  'Special issue call for papers': '特刊征稿',
   'Transferred from another journal': '他刊转投',
-  'Special issue': '专刊',
+  'Special issue': '特刊',
   'Editorial board': '编委会',
   'This member cannot review this manuscript.': '该编委不能评审此稿件。',
   'Add an email for this member first.': '请先为该编委补充邮箱。',
   'Correspondence address': '通讯地址',
   'Not provided': '未填写',
+  'pending reply': '待回复',
+  'Review report': '评审报告',
+  'To the author': '给作者的意见',
+  None: '无',
+  'reminders at −7, −2 and due day': '提前 7 天、2 天及当天提醒',
   'Journal or subject': '期刊或学科',
   'Select an active manuscript first.': '请先选择进行中的稿件。',
   'Select an active manuscript and decision.': '请选择进行中的稿件和决定。',
@@ -559,24 +564,29 @@ const labelRules = [
   [/^Volume (\d+), Issue (\d+)$/, '第 $1 卷第 $2 期'],
   [/^Volume (\d+)$/, '第 $1 卷'],
   [/^© The authors (\d{4}) ·$/, '© 作者 $1 ·'],
-  [/^Last updated (.+)$/, '更新于 $1'],
+  [/^Last updated ([^·]+)$/, '更新于 $1'],
   [/^(\d+) of (\d+) reports$/, '$1 / $2 份意见'],
   [/^(\d+) reports?$/, '$1 份意见'],
   [/^Round V(\d+)$/, '第 $1 轮（V$1）'],
   [/^V(\d+) submitted$/, 'V$1 已提交'],
   [/^Activity log \((\d+)\)$/, '活动记录（$1）'],
-  [/^Signed in as (.+)$/, '当前账号：$1'],
+  [/^Signed in as ([^·]+)$/, '当前账号：$1'],
   [/^(.+) \(you\)$/, '$1（我）'],
   [/^Default: (\d+) days$/, '默认 $1 天'],
   [/^Reviewer (\d+)$/, '专家 $1'],
-  [/^Decision: (.+)$/, (m, x) => '决定：' + (words[x] || x)],
+  [/^Decision: ([^·]+)$/, (m, x) => '决定：' + (words[x] || x)],
   [/^Submitted articles \((\d+)\)$/, '历次投稿（$1）'],
-  [/^report submitted (.+)$/, '报告提交于 $1'],
-  [/^resubmit by (.+)$/, '请于 $1 前重交'],
+  [/^report submitted ([^·]+)$/, '报告提交于 $1'],
+  [/^Report submitted ([^·]+)$/, '报告提交于 $1'],
+  [/^Review due ([^·]+)$/, '审稿期限 $1'],
+  [/^Reply by ([^·]+)$/, '回复期限 $1'],
+  [/^Due (\d[^·]*)$/, '截止 $1'],
+  [/^asked for (\d+) more days: (.+)$/, '申请延期 $1 天：$2'],
+  [/^resubmit by ([^·]+)$/, '请于 $1 前重交'],
   [/^(\d+) reopenings?$/, '重开 $1 次'],
-  [/^Original report submitted (.+)$/, '原报告提交于 $1'],
-  [/^reopened (.+) by (.+)$/, '$2 于 $1 重开'],
-  [/^Resubmitted (.+)$/, '重交于 $1'],
+  [/^Original report submitted ([^·]+)$/, '原报告提交于 $1'],
+  [/^reopened ([^·]+) by ([^·]+)$/, '$2 于 $1 重开'],
+  [/^Resubmitted ([^·]+)$/, '重交于 $1'],
   [/^(\d+) submitted reports?\. At least (\d+) independent reports are required for acceptance\.$/, '已提交 $1 份意见。录用至少需要 $2 份独立意见。'],
   [/^A reviewer submitted a report for (.+)\.$/, '专家已提交 $1 的评审意见。'],
   [/^I have checked this email belongs to (.+)\.$/, '已核实该邮箱属于 $1。'],
@@ -663,7 +673,7 @@ function header() {
       link('desk/author/guidelines', icon('BookOpenText', 16) + 'Author Guidelines', '') +
         policyLinks +
         '<hr class="pop-rule">' +
-        link('desk/author', 'Submission center ' + jump, '') +
+        link('submission', 'Submission center ' + jump, '') +
         btn('choose', 'Start a submission', ''),
     ) +
     link('authors/charges', esc(m.oa), '') +
@@ -677,7 +687,7 @@ function header() {
         ? btn('start:' + here.id, 'Submit manuscript ' + jump, 'btn desktop')
         : ''
       : btn('choose', 'Submit manuscript ' + jump, 'btn desktop');
-  return `<header class="site-head renewed"><div class="wrap between">${link('', mark, 'brand')}<div class="flex head-actions">${link('articles', icon('Search', 18) + '<span>Search</span>', 'utility')}${languageButton()}${link('desk/author', icon('UserRound', 18) + '<span>My submissions</span>', 'signin')}${submit}${btn('menu', icon('Menu', 23), 'iconbtn phone', 'aria-label="Navigation"')}</div></div><div class="site-row"><nav class="wrap" id="site-nav">${items}</nav></div></header>`;
+  return `<header class="site-head renewed"><div class="wrap between">${link('', mark, 'brand')}<div class="flex head-actions">${link('articles', icon('Search', 18) + '<span>Search</span>', 'utility')}${languageButton()}${link('submission', icon('UserRound', 18) + '<span>My submissions</span>', 'signin')}${submit}${btn('menu', icon('Menu', 23), 'iconbtn phone', 'aria-label="Navigation"')}</div></div><div class="site-row"><nav class="wrap" id="site-nav">${items}</nav></div></header>`;
 }
 function infoPage(id) {
   const page = sitePages[id] || sitePages.company;
@@ -686,7 +696,7 @@ function infoPage(id) {
       ? link('authors/review', 'Peer review process ' + arrow, 'btn') +
         link('authors/ethics', 'Publication ethics & policies ' + arrow, 'btn outline')
       : id === 'contact'
-        ? link('desk/author', 'Contact editor ' + arrow, 'btn')
+        ? link('submission', 'Contact editor ' + arrow, 'btn')
         : link('journals', 'Browse journals ' + arrow, 'btn');
   // 服务与合作页显示联系邮箱；只提供邮件联系，不含在线委托、下单或付款。
   const contact = page.email
@@ -702,13 +712,15 @@ const scopeIncludes = (a, j) =>
 accounts.push({
   name: 'Alex Kim',
   email: 'a.kim@example.org',
-  role: 'Handling editor',
+  role: 'Managing editor',
   scope: 'All journals',
+  sys: 'sub',
   active: true,
 });
 function ruleFields(c) {
   const L = lang;
   return `<div class="two">${input(L('本轮累计延期上限（天）', 'Extension limit per round (days)'), 'extension', c.extension, '', 'type="number" min="1" max="42" required')}
+ ${input(L('审稿链接在截止日后继续有效（天）', 'Review link stays valid after the due date (days)'), 'linkDays', c.linkDays, '', 'type="number" min="0" max="90" required')}
  ${input(L('演示账单金额（美元）', 'Demo charge (USD)'), 'apc', c.apc, '', 'type="number" min="1" step="0.01" required')}${selectField(
    L('出版与付款', 'Payment before publication'),
    'payment',
@@ -741,9 +753,8 @@ function permissionForm(i) {
   const a = accounts[i];
   modal(
     lang('角色与期刊权限', 'Roles and journals'),
-    `<form class="stack" data-form="permissions" data-i="${i}"><h3>${esc(a.name)}</h3><div class="two"><div class="stack">${Object.entries(
-      roleNames,
-    )
+    `<form class="stack" data-form="permissions" data-i="${i}"><h3>${esc(a.name)}</h3><div class="two"><div class="stack">${sysRoles()
+      .map((v) => [v, roleNames[v]])
       .map(([v, t]) =>
         checkField(lang(t, v), 'r', false, (a.roles || [a.role]).includes(v)).replace(
           'name="r"',
@@ -759,7 +770,7 @@ function permissionForm(i) {
       )
       .join(
         '',
-      )}</div></div><p class="callout">${lang('平台管理权限不包含阅读私稿、签发决定或发布文章。', 'Platform administration does not grant manuscript or publishing access.')}</p><button class="btn">${lang('保存权限', 'Save permissions')}</button></form>`,
+      )}</div></div><p class="callout">${inSub() ? lang('系统管理权限不包含阅读私稿、签发决定或发布文章。', 'System administration does not grant manuscript or publishing access.') : lang('官网账号不能进入投审稿系统。', 'Website accounts cannot sign in to the submission system.')}</p><button class="btn">${lang('保存权限', 'Save permissions')}</button></form>`,
   );
 }
 
@@ -779,7 +790,7 @@ function pageAction(op, id, i, el) {
       const open = submissions.filter((s) => s.handler === a.name && canInvite(s));
       if (!open.length) {
         a.active = false;
-        record('action', 'Deactivated ' + a.name, 'Admin');
+        record('action', 'Deactivated ' + a.name, adminName());
         render(false);
         break;
       }
@@ -787,7 +798,7 @@ function pageAction(op, id, i, el) {
         (o) =>
           o !== a &&
           o.active &&
-          (o.roles || [o.role]).includes('Handling editor') &&
+          (o.roles || [o.role]).includes('Managing editor') &&
           open.every((m) => scopeIncludes(o, m.j)),
       );
       modal(
@@ -828,14 +839,14 @@ function pageSubmit(f, d, fd) {
     case 'permissions': {
       const roles = fd.getAll('r'),
         codes = fd.getAll('scope');
-      if (!roles.length || (!codes.length && roles.some((v) => v !== 'Platform administrator'))) {
+      if (!roles.length || (!codes.length && roles.some((v) => !['Platform administrator', 'System administrator'].includes(v)))) {
         feedback(lang('请选择角色与适用期刊。', 'Choose roles and journals.'));
         return true;
       }
       Object.assign(a, { roles, role: roles[0], scope: codes.join(', ') || 'Platform' });
       // 当前登录的编辑账号权限变化后，可见期刊随之更新。
       if (a === me()) applyEditor(editorIndex);
-      record('action', 'Permissions updated: ' + a.name, 'Admin');
+      record('action', 'Permissions updated: ' + a.name, adminName());
       render(false);
       break;
     }
@@ -846,7 +857,7 @@ function pageSubmit(f, d, fd) {
           s.handler = d.owner;
         });
       a.active = false;
-      record('action', 'Tasks transferred to ' + d.owner, 'Admin');
+      record('action', 'Tasks transferred to ' + d.owner, adminName());
       render(false);
       break;
     default:

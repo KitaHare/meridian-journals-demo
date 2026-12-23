@@ -89,7 +89,7 @@ All journals use single-anonymous peer review. Reviewers can see the authors' na
 ## Stages and timelines
 | Stage | What happens | Typical time |
 | Technical check | Files, format and ethics statements are checked | 1 working day |
-| Editorial assessment | The handling editor sends the manuscript for review or drafts a rejection | Assignment within 2 working days |
+| Editorial assessment | The managing editor sends the manuscript for review or drafts a rejection | Assignment within 2 working days |
 | Reviewer invitations | Reviewers reply within 5 days; unanswered invitations close automatically | 5 days |
 | Peer review | Reviewers submit reports; reminders are sent 7 and 2 days before the deadline and on the due date | 14 days |
 | Decision | Issued once at least two independent reports are received | About 1 week |
@@ -234,6 +234,11 @@ function stepTips(step, d) {
       'instructions',
       'Authors',
       `<ul><li>List authors in the same order as the manuscript; use the arrows to reorder.</li><li>Mark exactly one corresponding author with a working email. The address is optional.</li><li>Research areas are optional and help editors find reviewers.</li><li>ORCID format: 0000-0000-0000-0000.</li></ul>`,
+    ],
+    [
+      'instructions',
+      'Suggest or exclude reviewers',
+      `<ul><li>Both lists are optional.</li><li>Suggest up to ${prefLimits.suggested}; exclude up to ${prefLimits.excluded} and give a reason.</li><li>Use institutional email addresses.</li><li>Editors do not have to follow suggestions, but excluded people are not invited.</li></ul>`,
     ],
     [
       'formatting',

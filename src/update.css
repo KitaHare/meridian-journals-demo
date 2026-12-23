@@ -356,6 +356,7 @@ code {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--r-control);
+  overflow-wrap: anywhere;
   padding: 14px;
   margin: 0;
   max-height: 50vh;

@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="src/more.css" />
     <link rel="stylesheet" href="src/release.css" />
     <link rel="stylesheet" href="src/update.css" />
+    <link rel="stylesheet" href="src/workspace.css" />
   </head>
   <body>
     <template id="guide-content"
@@ -40,29 +41,23 @@
           </li>
         </ul>
         <h2>页面入口</h2>
-        <p>设计规范页顶部有四个入口：</p>
+        <p>两个系统各有自己的登录、账号和后台。顶部深色导航可以随时切换：</p>
         <ol>
           <li>
-            <strong>期刊官网</strong>：搜索 <code>thermal</code> 可查看示例文章和 PDF。顶部
-            <strong>For authors</strong> 是独立栏目，含投稿须知、格式要求和费用；评审流程与伦理政策位于 About
-            → Policies。进入期刊主页后点
-            <strong>Submit manuscript</strong
-            >，先模拟登录（示例邮箱和至少八位测试密码），登录后仍锁定当前期刊。
+            <strong>期刊官网</strong>：搜索 <code>thermal</code> 可查看示例文章和 PDF。进入期刊主页后点
+            <strong>Submit manuscript</strong>，会转到投审稿系统登录，登录后仍锁定当前期刊。
           </li>
           <li>
-            <strong>投审稿工作台</strong>：点击稿件行可查看审稿进度。点右上角
-            <strong>Editor workspace</strong
-            >，可切换作者（Author）、审稿人（Reviewer）、编辑（Editor）和出版人员（Production）。顶栏问号和侧栏「Guidelines
-            &amp; policies」打开同一份须知。
+            <strong>官网管理端</strong>：期刊、网站内容、期刊编辑权限、历史论文导入、人员、邮件与存储、日志、数据备份、系统接口。
           </li>
           <li>
-            <strong>期刊管理</strong>：点击右上角
-            <strong>English / 中文</strong>
-            切换语言。分为期刊、网站内容、作者指南、投稿与评审设置、人员与角色、审稿人候选库、历史论文导入、邮件与存储、日志、提醒日历和数据备份。
+            <strong>投审稿系统</strong>：登录页（示例邮箱和至少八位测试密码）下方可直接打开作者、审稿人、编辑、出版工作台。右上角可切换角色和演示账号，编辑工作台可切换中英文。
           </li>
           <li>
-            <strong>移动端</strong
-            >：顶部「移动端」以手机框展示官网读者端（全功能）和投审稿系统手机端（作者补件、作者指南、审稿邀请、专家评审、编辑催审、出版查看）。每个框都可操作。
+            <strong>投审稿系统管理</strong>：投稿与评审设置、作者指南、人员与角色、审稿人候选库、邮件与存储、提醒日历、日志、数据备份、系统接口。
+          </li>
+          <li>
+            <strong>移动端</strong>：以手机框展示官网读者端和投审稿系统手机端，每个框都可操作。
           </li>
         </ol>
         <h2>建议走一遍</h2>
@@ -81,32 +76,31 @@
             Retry；发布后在历史中可归卷期、更正（生成新版本）或撤回。
           </li>
         </ul>
-        <h2>本版新增（2026-12-20）</h2>
+        <h2>本版新增（2026-12-23）</h2>
         <ul>
           <li>
-            <strong>投稿</strong>：作者工作台 Author Guidelines 先选期刊再看须知、格式和政策，可下载模板；指南在期刊管理「作者指南」按刊维护。投稿时选择投稿渠道（专刊征稿需选专刊），研究方向和通讯地址为选填。
+            <strong>审稿人</strong>：在编辑端专家详情中点 Open invitation email，从邮件选择 Agreed、Declined 或
+            Unavailable，确认后生效，不用登录。接受后从感谢邮件进入审稿页：左侧看稿件，右侧填评审表。
           </li>
           <li>
-            <strong>我的稿件</strong>：搜索、细分状态（撤稿申请待处理与已撤稿分开）、多条件组合筛选。Contact editor
-            发送英文邮件给编辑部，自动带入稿号、标题和作者联系方式。
+            <strong>责任编辑</strong>：首页看当日数据和 14/30 天趋势；稿件查询可组合使用多个条件；另有编辑端投稿、参考文献核对、出版进度、特刊、刊物排期、出版信息、刊物人员、显示与邮件。
           </li>
           <li>
-            <strong>编辑</strong>：邀审、决定和流程页可按作者姓名搜索，决定结果与当前进度组合筛选。编委邀审使用编委真实邮箱，并排除其本人署名的稿件。已提交的评审可重开更正，原报告与更正记录都会保留。
+            <strong>期刊主页两端可改</strong>：官网管理端和编辑工作台「期刊主页」都能修改简介、图片、推荐论文和编委。可先在一端存草稿，再到另一端发布，看合并和冲突提示；「系统接口」页可模拟接口中断。
           </li>
           <li>
-            <strong>审稿人</strong>：专家详情中 Open invitation email 可预览邀请邮件并打开邀请链接，用受邀邮箱登录后接受；首次接受即开通审稿人身份。
+            <strong>期刊编辑权限</strong>：官网管理端按期刊、按人开通。切换到学术编辑 Daniel Brooks，可走一遍提交审核。
           </li>
           <li>
-            <strong>出版</strong>：按邮箱添加作者，一位作者可关联多个机构，上标自动生成。不再录入全文，文章页保留摘要和 PDF 阅读。
-          </li>
-          <li>
-            <strong>期刊管理</strong>：更换封面、Logo、横幅，栏目改名与排序，推荐论文，编委照片与简介；服务与合作页面的联系邮箱、链接、正文和顺序；英文邮件模板；发信邮箱与对象存储示例参数；历史论文批量导入与查重；卷期按年份筛选。官网、编辑工作台和移动端补全中英文。
+            <strong>作者</strong>：投稿增加推荐与回避审稿人一步。右上角切换到 Alex Rivera，可查看共同作者只读权限。
           </li>
         </ul>
         <h2>已确定的规则</h2>
         <ul>
           <li>作者首次正式投稿后进入审稿人候选库；首次接受审稿邀请后才获得审稿人身份。</li>
-          <li>数据库每周备份一次，保留最近两次成功备份。管理员主动备份接口待定。</li>
+          <li>稿件的返修、补件和撤稿由通讯作者操作，共同作者只能查看进度。</li>
+          <li>两个系统独立：账号、数据、邮箱、存储、日志和备份分开，只通过系统接口交换必要信息。</li>
+          <li>两个系统的数据库各自每周备份一次，保留最近两次成功备份。管理员主动备份接口待定。</li>
           <li>不做在线排版、站内留言及即时聊天。</li>
         </ul>
         <h2>演示数据</h2>
@@ -132,9 +126,14 @@
     <script src="src/schedule.js"></script>
     <script src="src/guides.js"></script>
     <script src="src/reviewers.js"></script>
+    <script src="src/review.js"></script>
+    <script src="src/authors.js"></script>
     <script src="src/people.js"></script>
     <script src="src/manage.js"></script>
     <script src="src/imports.js"></script>
+    <script src="src/journalpage.js"></script>
+    <script src="src/managing.js"></script>
+    <script src="src/systems.js"></script>
     <script src="src/actions.js"></script>
     <script src="src/app.js"></script>
   </body>

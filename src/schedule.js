@@ -120,6 +120,3 @@ function schedulePage() {
     `<div class="panel stack">${selectField(lang('按稿号查看', 'Filter by manuscript'), 'schedule-id', [['', lang('全部稿件', 'All manuscripts')], ...ids])}<div class="table-wrap"><table class="admin-table"><thead><tr>${[lang('日期', 'Date'), lang('稿号', 'Manuscript'), lang('计划节点', 'Event'), lang('对象', 'Recipient')].map((t) => '<th>' + t + '</th>').join('')}</tr></thead><tbody>${list.map((e) => `<tr data-schedule="${esc(e.id)}"><td>${iso(e.at)}</td><td>${esc(e.id)}</td><td>${esc(e.what)}</td><td>${esc(e.to)}</td></tr>`).join('')}</tbody></table></div></div>`
   );
 }
-function orderReviews(s) {
-  return `<div class="panel review-review"><h3>Review summary · V${s.v}</h3><p>Quality: ${esc(s.quality)} · Original contribution: ${esc(s.originality)} · Language: ${esc(s.english)}</p><p>Willing to review again: ${esc(s.again)}</p>${s.co || s.transfer ? `<p>Editor only · ${esc([s.co, s.coemail, s.transfer].filter(Boolean).join(' · '))}</p>` : ''}</div>`;
-}
